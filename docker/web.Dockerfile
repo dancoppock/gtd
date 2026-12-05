@@ -1,6 +1,6 @@
-FROM node:20.20.0-bookworm-slim AS build
+FROM node:26.14.0-bookworm-slim AS build
 
-RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
+RUN npm install --global corepack@0.36.0 && corepack enable
 
 WORKDIR /app
 
@@ -15,9 +15,11 @@ COPY apps/web apps/web
 
 RUN pnpm --filter @gtd/web build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30.8-trixie
 
-RUN apk add --no-cache apache2-utils
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends apache2-utils \
+  && rm -rf /var/lib/apt/lists/*
 
 COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/web/10-basic-auth.sh /docker-entrypoint.d/10-basic-auth.sh

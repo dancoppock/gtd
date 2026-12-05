@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SYSTEM_BOARD_ACTIVE_STATUS_KEY,
   SYSTEM_BOARD_DONE_STATUS_KEY,
@@ -18,6 +18,7 @@ describe("API routes", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await app.close();
   });
 
@@ -135,6 +136,14 @@ describe("API routes", () => {
   });
 
   it("returns insights for recently completed tickets", async () => {
+    vi.setSystemTime(new Date(2026, 1, 4, 12));
+    const update = await app.inject({
+      method: "PATCH",
+      url: "/api/tickets/ticket_1",
+      payload: { statusKey: "done" },
+    });
+    expect(update.statusCode).toBe(200);
+
     const response = await app.inject({
       method: "GET",
       url: "/api/insights",
@@ -150,13 +159,13 @@ describe("API routes", () => {
       tickets: {
         doneToday: [
           expect.objectContaining({
-            id: "ticket_3",
+            id: "ticket_1",
             statusKey: "done",
           }),
         ],
         doneThisWeek: [
           expect.objectContaining({
-            id: "ticket_3",
+            id: "ticket_1",
             statusKey: "done",
           }),
         ],

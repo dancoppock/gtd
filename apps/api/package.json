@@ -12,18 +12,17 @@
     "test:coverage": "vitest run --coverage --config vitest.config.ts"
   },
   "dependencies": {
-    "@fastify/cors": "latest",
+    "@fastify/cors": "^11.4.3",
     "@gtd/contracts": "workspace:*",
-    "better-sqlite3": "latest",
-    "drizzle-orm": "latest",
-    "fastify": "latest",
-    "zod": "latest"
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "latest",
-    "@types/node": "latest",
-    "drizzle-kit": "latest",
-    "tsx": "latest",
-    "typescript": "latest"
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3"
   }
 }

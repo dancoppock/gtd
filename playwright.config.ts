@@ -34,19 +34,22 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command:
-        `zsh -lic 'nvm use 20.20.0 >/dev/null; ` +
-        `PORT=${apiPort} GTD_DATABASE_FILENAME=${e2eDatabaseFilename} GTD_ENABLE_TEST_ROUTES=true ` +
-        `pnpm --filter @gtd/api exec tsx src/server.ts'`,
+      command: "pnpm --filter @gtd/api start",
+      env: {
+        PORT: String(apiPort),
+        GTD_DATABASE_FILENAME: e2eDatabaseFilename,
+        GTD_ENABLE_TEST_ROUTES: "true",
+      },
       url: `${apiBaseURL}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
-      command:
-        `zsh -lic 'nvm use 20.20.0 >/dev/null; ` +
-        `VITE_API_PROXY_TARGET=${apiBaseURL} VITE_STRICT_PORT=true ` +
-        `pnpm --filter @gtd/web exec vite --host 127.0.0.1 --port ${webPort}'`,
+      command: `pnpm --filter @gtd/web exec vite --host 127.0.0.1 --port ${webPort}`,
+      env: {
+        VITE_API_PROXY_TARGET: apiBaseURL,
+        VITE_STRICT_PORT: "true",
+      },
       url: baseURL,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

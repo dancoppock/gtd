@@ -7,14 +7,15 @@ This is the shortest path to getting the app running locally in this environment
 Expected tools:
 
 - `nvm`
-- Node `20.20.0`
-- `pnpm`
+- Node `26.14.0` (LTS, pinned in `.nvmrc`)
+- `pnpm` (pinned in `package.json`)
 
-Activate the project Node version and make sure Corepack exposes `pnpm` for that Node install:
+From the repo root, install the project’s Node version and enable the Corepack shim:
 
 ```bash
 source ~/.nvm/nvm.sh
-nvm use 20.20.0
+nvm install
+npm install --global corepack@0.36.0
 corepack enable
 node -v
 pnpm -v
@@ -22,16 +23,10 @@ pnpm -v
 
 ## 2. Dependency Install
 
-In this environment, package installs require:
-
-1. VPN connected
-2. `proxyOn` run in the current terminal
-
-Typical flow:
+Install from the workspace lockfile:
 
 ```bash
-proxyOn
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ## 3. Native SQLite Build
@@ -39,14 +34,11 @@ pnpm install
 The API uses `better-sqlite3`, which needs a native module.
 The workspace allows the required build scripts for `better-sqlite3` and `esbuild`, so a normal `pnpm install` should build the native pieces.
 
-If the API fails with a missing `better_sqlite3.node` binding, or if the install cannot fetch Node headers through the network/proxy, rebuild it against the local `nvm` Node headers:
+If the API fails with a missing `better_sqlite3.node` binding, rebuild it under the active Node version:
 
 ```bash
-cd node_modules/.pnpm/better-sqlite3@12.9.0/node_modules/better-sqlite3
-npm_config_nodedir=$HOME/.nvm/versions/node/v20.20.0 npm run build-release
+pnpm rebuild better-sqlite3
 ```
-
-Then return to the repo root.
 
 ## 4. Start the App
 
@@ -273,16 +265,11 @@ curl http://127.0.0.1:3001/api/labels
 
 ### Installs hang or fail
 
-Usually means one of these:
-
-- VPN is disconnected
-- `proxyOn` was not run in the current terminal
-- an old `pnpm` process is still hanging around
-
-Check for stale processes:
+Check that the npm registry is reachable and that no stale install is running:
 
 ```bash
-pgrep -af "pnpm install|pnpm --filter @gtd/web add|pnpm --filter @gtd/web dev|tsx watch src/server.ts"
+npm ping
+pgrep -af "pnpm install"
 ```
 
 ### API starts but SQLite binding is missing

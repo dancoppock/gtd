@@ -41,7 +41,7 @@ The app is a small monorepo with a browser frontend, a local API, and a shared c
 - React
 - TypeScript
 - ESLint
-- Vite `6.4.1`
+- Vite
 - React Router
 - TanStack Query
 - dnd-kit
@@ -68,7 +68,7 @@ The app is a small monorepo with a browser frontend, a local API, and a shared c
 ### Container Runtime
 
 - Docker Compose runs the API and web app as separate services.
-- `docker/api.Dockerfile` runs the Fastify API with Node `20.20.0`.
+- `docker/api.Dockerfile` runs the Fastify API with the Node.js LTS version pinned in `.nvmrc`.
 - `docker/web.Dockerfile` builds the Vite app and serves static assets from Nginx.
 - `docker/web/nginx.conf` proxies `/api` from the web container to the API service on the internal Compose network.
 - Nginx basic auth protects both the React app and proxied `/api` routes.

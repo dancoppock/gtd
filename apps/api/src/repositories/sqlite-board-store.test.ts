@@ -177,6 +177,7 @@ describe("SqliteBoardStore", () => {
       isDefault: false,
       isPinned: false,
       showPriorityColors: true,
+      collapseMenusByDefault: false,
       swimlaneLayout: "none",
       swimlaneLabelOrder: [],
       columns: [
@@ -209,6 +210,7 @@ describe("SqliteBoardStore", () => {
       isDefault: false,
       isPinned: false,
       showPriorityColors: true,
+      collapseMenusByDefault: false,
       swimlaneLayout: "none",
       swimlaneLabelOrder: [],
       columns: [
@@ -250,6 +252,7 @@ describe("SqliteBoardStore", () => {
       isDefault: false,
       isPinned: false,
       showPriorityColors: true,
+      collapseMenusByDefault: false,
       swimlaneLayout: "none",
       swimlaneLabelOrder: [],
       columns: [
@@ -285,6 +288,7 @@ describe("SqliteBoardStore", () => {
       isDefault: false,
       isPinned: false,
       showPriorityColors: true,
+      collapseMenusByDefault: false,
       swimlaneLayout: "none",
       swimlaneLabelOrder: [],
       columns: [

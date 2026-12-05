@@ -21,7 +21,7 @@ Quick setup help lives in `docs/onboarding.md`.
 
 - React
 - TypeScript
-- Vite `6.4.1`
+- Vite
 - React Router
 - TanStack Query
 - dnd-kit
@@ -124,30 +124,24 @@ Ticket list routes support:
 
 Expected local tooling:
 
-- Node `20.20.0`
-- `pnpm`
+- Node `26.14.0` (LTS, pinned in `.nvmrc`)
+- `pnpm` (pinned in `package.json`)
 
-With `nvm`, make sure the active Node install exposes a `pnpm` shim:
+From the repo root, install Node with `nvm` and enable the Corepack shim:
 
 ```bash
 source ~/.nvm/nvm.sh
-nvm use 20.20.0
+nvm install
+npm install --global corepack@0.36.0
 corepack enable
-pnpm -v
+pnpm install --frozen-lockfile
 ```
-
-When installing dependencies in this environment:
-
-1. make sure VPN is connected
-2. run `proxyOn` in the current terminal
-3. run `pnpm install`
 
 The workspace allows the required package build scripts for `better-sqlite3` and `esbuild`.
 If the SQLite native binding is still missing after install, rebuild it under the active Node version:
 
 ```bash
-cd node_modules/.pnpm/better-sqlite3@12.9.0/node_modules/better-sqlite3
-npm_config_nodedir=$HOME/.nvm/versions/node/v20.20.0 npm run build-release
+pnpm rebuild better-sqlite3
 ```
 
 ## Running Locally
