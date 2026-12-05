@@ -65,6 +65,7 @@ import {
   updateTicketSwimlaneLabels,
 } from "../features/board/swimlanes";
 import { TicketViewToggle, type TicketViewMode } from "../features/board/TicketViewToggle";
+import { useCollapsedColumns } from "../features/board/useCollapsedColumns";
 import { BoardFilters as BoardFiltersPanel } from "../features/filters/BoardFilters";
 import { AppHeader } from "../features/layout/AppHeader";
 import { useBoardTheme } from "../features/theme/useBoardTheme";
@@ -226,7 +227,6 @@ export function BoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [createTicketIntent, setCreateTicketIntent] = useState<CreateTicketIntent | null>(null);
-  const [collapsedStatusKeys, setCollapsedStatusKeys] = useState<Set<string>>(() => new Set());
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(() => new Set());
   const [inlineEditingCursorIndex, setInlineEditingCursorIndex] = useState<number | undefined>(undefined);
@@ -363,6 +363,7 @@ export function BoardPage() {
 
   const data = boardQuery.data;
   const boardId = data?.board.id;
+  const { collapsedStatusKeys, toggleColumn } = useCollapsedColumns(data?.board);
   const boardSwimlaneDefault = data?.board.swimlaneLayout === "labels";
   const actualTicketsById = useMemo(
     () => new Map((data?.tickets ?? []).map((ticket) => [ticket.id, ticket])),
@@ -860,20 +861,6 @@ export function BoardPage() {
     setInlineEditingTicketId(ticket.id);
     setInlineEditingCursorIndex(undefined);
     setInlineEditingTitle(undefined);
-  }
-
-  function handleToggleCollapsed(statusKey: string) {
-    setCollapsedStatusKeys((currentCollapsedStatusKeys) => {
-      const nextCollapsedStatusKeys = new Set(currentCollapsedStatusKeys);
-
-      if (nextCollapsedStatusKeys.has(statusKey)) {
-        nextCollapsedStatusKeys.delete(statusKey);
-      } else {
-        nextCollapsedStatusKeys.add(statusKey);
-      }
-
-      return nextCollapsedStatusKeys;
-    });
   }
 
   function collapseExpandedTicketAfterColumnMove(
@@ -1946,7 +1933,7 @@ export function BoardPage() {
                             void archiveDoneTicketsMutation.mutateAsync(data.board.id);
                           }}
                           onCreateTicket={openCreateTicket}
-                          onToggleCollapsed={() => handleToggleCollapsed(column.statusKey)}
+                          onToggleCollapsed={() => toggleColumn(column.statusKey)}
                         />
                       );
                     })}
@@ -2079,7 +2066,7 @@ export function BoardPage() {
                       onInlineTitleEditStart={handleInlineTitleEditStart}
                       onInlineTitleUpdate={handleInlineTitleUpdate}
                       onTicketClick={handleTicketClick}
-                      onToggleCollapsed={() => handleToggleCollapsed(column.statusKey)}
+                      onToggleCollapsed={() => toggleColumn(column.statusKey)}
                       onToggleTicketExpanded={handleToggleTicketExpanded}
                       viewMode={ticketViewMode}
                     />

@@ -17,7 +17,7 @@ This package contains the React frontend for the kanban app.
 - render ticket descriptions with paragraph breaks and optional priority colour stripes
 - support compact/full ticket card view modes and per-ticket expansion
 - support board keyboard navigation, Vim-style title cursor movement, tagging, quick moves, quick priority changes, and quick ticket creation
-- support temporary column collapse/expand
+- remember collapsed and expanded columns per board in the current browser
 - support per-board default collapse of the header and search panels
 - create and edit tickets in modal dialogs
 - convert title hashtags into labels when saving ticket modal changes

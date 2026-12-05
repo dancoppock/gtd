@@ -232,7 +232,7 @@ Notable board-view behaviors:
 - board-configured swimlanes can group tickets by first non-implicit label
 - swimlane label order is stored per board; lanes without explicit order sort by name, and `Unlabeled` renders last
 - swimlane order can be adjusted from the board view and is persisted through `PATCH /api/boards/:boardId/swimlane-order`
-- columns can be temporarily collapsed in the UI
+- column collapse preferences are saved in browser local storage by board ID and column status key
 - compact cards can be expanded individually
 - compact and full ticket views can be toggled globally per board session
 - board shortcuts support arrow-key selection, Vim-style title cursor movement, tagging, quick moves, quick priority changes, quick ticket creation, inline title editing, and modal editing

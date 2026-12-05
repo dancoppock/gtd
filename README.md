@@ -43,7 +43,7 @@ The UI currently supports:
 - filtering by priority, labels, and text search
 - collapsible filter panel and header panel
 - per-board default collapse setting for header and search panels
-- collapsible board columns
+- collapsible board columns with visibility remembered per board in the current browser
 - create/edit ticket modals
 - inline title editing
 - compact/full ticket card view toggle and per-ticket expansion

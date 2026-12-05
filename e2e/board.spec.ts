@@ -28,6 +28,39 @@ test("loads the seeded kanban board", async ({ page }) => {
   await expect(page.getByTestId(`column-${systemDoneStatusKey}`)).toContainText("Seed default board");
 });
 
+test("remembers column visibility separately for each board", async ({ page, request }) => {
+  for (const name of ["Work", "Personal"]) {
+    const response = await request.post(`${apiBaseURL}/api/boards`, {
+      data: {
+        name,
+        isPinned: true,
+        columns: [{ name: "Todo", statusKey: "todo" }, { name: "Done", statusKey: "done" }],
+      },
+    });
+    expect(response.ok()).toBe(true);
+  }
+
+  await page.goto("/boards/work");
+  const collapseDone = page.getByRole("button", { name: "Collapse Done" });
+  const expandDone = page.getByRole("button", { name: "Expand Done" });
+  await collapseDone.click();
+  await page.reload();
+  await expect(expandDone).toBeVisible();
+  await expect(page.getByRole("button", { name: "Collapse Todo" })).toBeVisible();
+  await expect(page.getByTestId("column-body-done")).toHaveCount(0);
+
+  const pinnedBoards = page.getByRole("navigation", { name: "Pinned boards" });
+  await pinnedBoards.getByRole("link", { name: "Personal" }).click();
+  await expect(page.getByRole("heading", { name: "Personal" })).toBeVisible();
+  await expect(collapseDone).toBeVisible();
+
+  await pinnedBoards.getByRole("link", { name: "Work" }).click();
+  await expect(expandDone).toBeVisible();
+  await expandDone.click();
+  await page.reload();
+  await expect(collapseDone).toBeVisible();
+});
+
 test("opens the highlighted ticket edit modal with Command+Enter", async ({ page }) => {
   await page.getByTestId("ticket-content-ticket_1").click();
   await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-selected", "true");
