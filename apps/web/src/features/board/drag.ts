@@ -1,5 +1,12 @@
+import { closestCorners, pointerWithin, type CollisionDetection } from "@dnd-kit/core";
 import type { Column, RepositionTicketInput, Ticket } from "@gtd/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
+
+export const detectBoardCollision: CollisionDetection = (args) => {
+  // A nearby card can be closer to the drag overlay even when the pointer is inside an empty column.
+  const pointerCollisions = pointerWithin(args);
+  return pointerCollisions.length > 0 ? pointerCollisions : closestCorners(args);
+};
 
 function getColumnIds(columns: Column[]) {
   return new Set(columns.map((column) => column.id));

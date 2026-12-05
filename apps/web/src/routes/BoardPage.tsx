@@ -9,7 +9,6 @@ import {
   type UpdateTicketInput,
 } from "@gtd/contracts";
 import {
-  closestCorners,
   DndContext,
   DragOverlay,
   PointerSensor,
@@ -38,6 +37,7 @@ import { BoardColumn, type CreateTicketPosition } from "../features/board/BoardC
 import { BoardColumnHeader } from "../features/board/BoardColumnHeader";
 import {
   buildRepositionInput,
+  detectBoardCollision,
   findStatusKey,
   haveSameTicketLayout,
   moveTicket,
@@ -1918,7 +1918,7 @@ export function BoardPage() {
           </div>
 
           <DndContext
-            collisionDetection={closestCorners}
+            collisionDetection={detectBoardCollision}
             onDragCancel={handleDragCancel}
             onDragEnd={handleDragEnd}
             onDragOver={handleDragOver}

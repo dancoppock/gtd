@@ -104,6 +104,44 @@ test("drags a ticket into another column and keeps it there after reload", async
   await expect(page.getByTestId(`column-${systemDoneStatusKey}`)).toContainText("Design ticket modal");
 });
 
+test("drops a ticket near the edge of an empty column and keeps it there after reload", async ({ page, request }) => {
+  await page.setViewportSize({ width: 900, height: 1200 });
+  for (const ticketId of ["ticket_1", "ticket_2"]) {
+    const response = await request.patch(`${apiBaseURL}/api/tickets/${ticketId}`, {
+      data: { statusKey: "done" },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.reload();
+
+  const targetColumn = page.getByTestId(`column-body-${systemActiveStatusKey}`);
+  const ticket = page.getByTestId("ticket-ticket_1");
+  await expect(targetColumn.getByTestId(/^ticket-ticket_/)).toHaveCount(0);
+  await expect(ticket).toBeVisible();
+
+  const handleBox = await ticket.locator(".ticket-card__rail").boundingBox();
+  const targetBox = await targetColumn.boundingBox();
+  if (!handleBox || !targetBox) {
+    throw new Error("Drag source or target is not visible");
+  }
+
+  const handleX = handleBox.x + handleBox.width / 2;
+  await page.mouse.move(handleX, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleX, targetBox.y + targetBox.height - 10, { steps: 20 });
+
+  const repositionResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/tickets/ticket_1/reposition") && response.ok(),
+    { timeout: 5_000 },
+  );
+  await page.mouse.up();
+  await repositionResponse;
+
+  await expect(targetColumn.getByTestId("ticket-ticket_1")).toBeVisible();
+  await page.reload();
+  await expect(targetColumn.getByTestId("ticket-ticket_1")).toBeVisible();
+});
+
 test("archives done tickets and keeps them hidden after reload", async ({ page }) => {
   const archiveResponse = page.waitForResponse((response) =>
     response.url().includes("/api/boards/board_default/archive-done") && response.ok(),

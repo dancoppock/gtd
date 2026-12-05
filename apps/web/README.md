@@ -46,7 +46,7 @@ This package contains the React frontend for the kanban app.
 
 ## Current Interaction Model
 
-- each column is a droppable area
+- each expanded column body is a droppable area, including when it contains no tickets
 - each ticket is sortable within its column
 - the board keeps a visible filtered ticket list in memory during drag
 - on drop, the frontend computes the moved ticket's visible neighbors
