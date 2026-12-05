@@ -1585,7 +1585,7 @@ export function BoardPage() {
       ),
       title: "New ticket",
       description: "",
-      priority: selectedTicket.priority,
+      priority: "medium",
       labels: buildCreateTicketLabels([], laneLabels, data.board.filterLabels, data.board.defaultLabel),
       position: position === "above" ? "top" : "bottom",
     });

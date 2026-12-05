@@ -71,6 +71,23 @@ test("opens the highlighted ticket edit modal with Command+Enter", async ({ page
   await expect(page.getByTestId("ticket-modal-title-input")).toHaveValue("Design ticket modal");
 });
 
+for (const shortcut of ["n", "o", "Shift+N", "Shift+O"]) {
+  test(`creates a medium-priority ticket with ${shortcut}`, async ({ page }) => {
+    await page.getByTestId("ticket-content-ticket_1").click();
+
+    const created = page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.url().endsWith("/api/boards/board_default/tickets"),
+    );
+    await page.keyboard.press(shortcut);
+
+    const response = await created;
+    expect(response.ok()).toBe(true);
+    const ticket = await response.json();
+    expect(ticket.priority).toBe("medium");
+    await expect(page.getByTestId(`ticket-title-input-${ticket.id}`)).toBeFocused();
+  });
+}
+
 test("filters tickets by priority, label, and search text", async ({ page }) => {
   await page.getByRole("button", { name: "Expand filters panel" }).click();
   await page.getByTestId("priority-filter-highest").click({ force: true });
