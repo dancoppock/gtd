@@ -30,7 +30,6 @@ type TicketCardProps = {
   onToggleExpanded?: () => void;
   onTitleUpdate?: (nextTitle: string) => Promise<void>;
   showPriorityColor?: boolean;
-  showPriorityFlag?: boolean;
   viewMode?: TicketViewMode;
 };
 
@@ -53,7 +52,6 @@ export function TicketCard({
   onToggleExpanded,
   onTitleUpdate,
   showPriorityColor = false,
-  showPriorityFlag = true,
   viewMode = "full",
 }: TicketCardProps) {
   const isCompact = viewMode === "compact";
@@ -374,13 +372,11 @@ export function TicketCard({
           </>
         ) : null}
 
-        {showExpandedContent && (showPriorityFlag || ticket.labels.length > 0) ? (
+        {showExpandedContent ? (
           <div className="ticket-card__footer">
-            {showPriorityFlag ? (
-              <span className={`priority-badge priority-badge--${ticket.priority}`}>
-                {ticket.priority}
-              </span>
-            ) : null}
+            <span className={`priority-badge priority-badge--${ticket.priority}`}>
+              {ticket.priority}
+            </span>
 
             {ticket.labels.length > 0 ? (
               <div className="ticket-card__labels">

@@ -2,24 +2,29 @@ import { useEffect, useState } from "react";
 
 function readVisibility(storageKey: string | undefined) {
   try {
-    return !storageKey || window.localStorage.getItem(storageKey) !== "false";
+    const stored = storageKey ? window.localStorage.getItem(storageKey) : null;
+    if (stored === "true" || stored === "false") {
+      return stored === "true";
+    }
   } catch {
-    return true;
+    // Use the board default when storage is unavailable.
   }
+  return undefined;
 }
 
-export function usePriorityFlagVisibility(boardId: string | undefined) {
-  const storageKey = boardId ? `gtd:show-priority-flags:${boardId}` : undefined;
+export function usePriorityColorVisibility(boardId: string | undefined, defaultVisibility = false) {
+  const storageKey = boardId ? `gtd:show-priority-colors:${boardId}` : undefined;
   const [preference, setPreference] = useState(() => ({
     storageKey,
     visible: readVisibility(storageKey),
   }));
 
-  let showPriorityFlags = preference.visible;
+  let visibilityOverride = preference.visible;
   if (preference.storageKey !== storageKey) {
-    showPriorityFlags = readVisibility(storageKey);
-    setPreference({ storageKey, visible: showPriorityFlags });
+    visibilityOverride = readVisibility(storageKey);
+    setPreference({ storageKey, visible: visibilityOverride });
   }
+  const showPriorityColors = visibilityOverride ?? defaultVisibility;
 
   useEffect(() => {
     if (!storageKey) {
@@ -37,12 +42,12 @@ export function usePriorityFlagVisibility(boardId: string | undefined) {
     return () => window.removeEventListener("storage", syncVisibility);
   }, [storageKey]);
 
-  function togglePriorityFlags() {
+  function togglePriorityColors() {
     if (!storageKey) {
       return;
     }
 
-    const visible = !showPriorityFlags;
+    const visible = !showPriorityColors;
     try {
       window.localStorage.setItem(storageKey, String(visible));
     } catch {
@@ -51,5 +56,5 @@ export function usePriorityFlagVisibility(boardId: string | undefined) {
     setPreference({ storageKey, visible });
   }
 
-  return { showPriorityFlags, togglePriorityFlags };
+  return { showPriorityColors, togglePriorityColors };
 }

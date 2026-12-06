@@ -66,7 +66,7 @@ import {
 } from "../features/board/swimlanes";
 import { TicketViewToggle, type TicketViewMode } from "../features/board/TicketViewToggle";
 import { useCollapsedColumns } from "../features/board/useCollapsedColumns";
-import { usePriorityFlagVisibility } from "../features/board/usePriorityFlagVisibility";
+import { usePriorityColorVisibility } from "../features/board/usePriorityColorVisibility";
 import { BoardFilters as BoardFiltersPanel } from "../features/filters/BoardFilters";
 import { AppHeader } from "../features/layout/AppHeader";
 import { DeleteConfirmationDialog } from "../features/layout/DeleteConfirmationDialog";
@@ -398,7 +398,10 @@ export function BoardPage() {
   const data = boardQuery.data;
   const boardId = data?.board.id;
   const { collapsedStatusKeys, toggleColumn } = useCollapsedColumns(data?.board);
-  const { showPriorityFlags, togglePriorityFlags } = usePriorityFlagVisibility(boardId);
+  const { showPriorityColors, togglePriorityColors } = usePriorityColorVisibility(
+    boardId,
+    data?.board.showPriorityColors,
+  );
   const keyboardColumns = useMemo(
     () => data?.board.columns.filter((column) => !collapsedStatusKeys.has(column.statusKey)) ?? [],
     [collapsedStatusKeys, data?.board.columns],
@@ -1786,7 +1789,7 @@ export function BoardPage() {
       if (event.shiftKey && !event.metaKey && !event.altKey && !event.ctrlKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         if (!event.repeat && !event.isComposing) {
-          togglePriorityFlags();
+          togglePriorityColors();
         }
         return;
       }
@@ -1989,7 +1992,7 @@ export function BoardPage() {
     keyboardLanes,
     quickCreateDraft,
     selectedTicketId,
-    showPriorityFlags,
+    showPriorityColors,
     taggedTicketIds,
     ticketsToDelete,
     titleCursorIndex,
@@ -2013,8 +2016,7 @@ export function BoardPage() {
         beginEditingTitle=""
         ticket={quickCreateDraft.ticket}
         tone={resolveTicketTone(data?.board.columns ?? [], quickCreateDraft.ticket)}
-        showPriorityColor={data?.board.showPriorityColors}
-        showPriorityFlag={showPriorityFlags}
+        showPriorityColor={showPriorityColors}
         viewMode={ticketViewMode}
         onFinishDraft={(title, action) => finishQuickCreate(quickCreateDraft, title, action)}
       />
@@ -2184,8 +2186,7 @@ export function BoardPage() {
                               inlineEditingTitle={inlineEditingTitle}
                               selectedTicketId={selectedTicketId}
                               showHeader={false}
-                              showPriorityColors={data.board.showPriorityColors}
-                              showPriorityFlags={showPriorityFlags}
+                              showPriorityColors={showPriorityColors}
                               variant="swimlane"
                               taggedTicketIds={taggedTicketIds}
                               titleCursorIndex={titleCursorIndex}
@@ -2233,8 +2234,7 @@ export function BoardPage() {
                         archiveDoneTicketsMutation.isPending && column.statusCategory === "completed"
                       }
                       selectedTicketId={selectedTicketId}
-                      showPriorityColors={data.board.showPriorityColors}
-                      showPriorityFlags={showPriorityFlags}
+                      showPriorityColors={showPriorityColors}
                       taggedTicketIds={taggedTicketIds}
                       titleCursorIndex={titleCursorIndex}
                       tickets={tickets}
@@ -2267,8 +2267,7 @@ export function BoardPage() {
                   tone={resolveTicketTone(data.board.columns, activeTicket)}
                   onEdit={() => undefined}
                   onTitleUpdate={async () => undefined}
-                  showPriorityColor={data.board.showPriorityColors}
-                  showPriorityFlag={showPriorityFlags}
+                  showPriorityColor={showPriorityColors}
                   viewMode={ticketViewMode}
                 />
               ) : null}

@@ -641,7 +641,7 @@ export function BoardEditPage() {
                   }))
                 }
               />
-              <span>Show priority colour stripe on tickets</span>
+              <span>Show priority colour stripes by default</span>
             </label>
 
             <label className="chip-toggle">

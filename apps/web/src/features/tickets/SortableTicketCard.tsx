@@ -25,7 +25,6 @@ type SortableTicketCardProps = {
   titleCursorIndex?: number;
   onToggleExpanded?: () => void;
   showPriorityColor: boolean;
-  showPriorityFlag?: boolean;
   viewMode: TicketViewMode;
 };
 
@@ -41,7 +40,6 @@ export function SortableTicketCard({
   onTitleUpdate,
   onTicketClick,
   showPriorityColor,
-  showPriorityFlag,
   isExpanded = false,
   isSelected = false,
   isTagged = false,
@@ -90,7 +88,6 @@ export function SortableTicketCard({
         onToggleExpanded={onToggleExpanded}
         onTitleUpdate={onTitleUpdate}
         showPriorityColor={showPriorityColor}
-        showPriorityFlag={showPriorityFlag}
         isDragging={isDragging}
         viewMode={viewMode}
       />

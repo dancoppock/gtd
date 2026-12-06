@@ -88,7 +88,7 @@ test("shares column visibility with new and already-open tabs", async ({ page, c
   await expect(newTab.getByRole("button", { name: "Expand Active" })).toBeVisible();
 });
 
-test("toggles priority flags and remembers visibility per board", async ({ page, request, context }) => {
+test("toggles priority colour stripes per board while keeping expanded priority badges visible", async ({ page, request, context }) => {
   const response = await request.post(`${apiBaseURL}/api/boards`, {
     data: {
       name: "Work",
@@ -106,15 +106,21 @@ test("toggles priority flags and remembers visibility per board", async ({ page,
     await expect(fullView).toHaveAttribute("aria-pressed", "true");
   }
 
-  const priorityFlag = page.getByTestId("ticket-ticket_1").locator(".priority-badge");
-  await openFullView(page);
-  await expect(priorityFlag).toBeVisible();
+  const stripeClass = /\bticket-card__content--priority-color\b/;
+  const ticketContent = page.getByTestId("ticket-content-ticket_1");
+  const priorityBadge = ticketContent.locator(".priority-badge");
+  await expect(ticketContent).toHaveClass(stripeClass);
   await page.keyboard.press("Shift+P");
-  await expect(priorityFlag).toHaveCount(0);
+  await expect(ticketContent).not.toHaveClass(stripeClass);
+
+  await openFullView(page);
+  await expect(priorityBadge).toBeVisible();
+  await expect(ticketContent).not.toHaveClass(stripeClass);
 
   await page.reload();
   await openFullView(page);
-  await expect(priorityFlag).toHaveCount(0);
+  await expect(ticketContent).not.toHaveClass(stripeClass);
+  await expect(priorityBadge).toBeVisible();
 
   await page.keyboard.press("/");
   const finder = page.getByRole("combobox", { name: "Find a board" });
@@ -122,23 +128,24 @@ test("toggles priority flags and remembers visibility per board", async ({ page,
   await finder.press("Enter");
   await expect(page.getByRole("heading", { name: "Work", exact: true })).toBeVisible();
   await openFullView(page);
-  await expect(priorityFlag).toBeVisible();
+  await expect(ticketContent).toHaveClass(stripeClass);
 
   await page.keyboard.press("/");
   await finder.fill("System Board");
   await finder.press("Enter");
   await expect(page.getByRole("heading", { name: "System Board", exact: true })).toBeVisible();
   await openFullView(page);
-  await expect(priorityFlag).toHaveCount(0);
+  await expect(ticketContent).not.toHaveClass(stripeClass);
 
   const otherTab = await context.newPage();
   await otherTab.goto("/boards/default");
-  await openFullView(otherTab);
-  const otherFlag = otherTab.getByTestId("ticket-ticket_1").locator(".priority-badge");
-  await expect(otherFlag).toHaveCount(0);
+  const otherTicketContent = otherTab.getByTestId("ticket-content-ticket_1");
+  await expect(otherTicketContent).toBeVisible();
+  await expect(otherTicketContent).not.toHaveClass(stripeClass);
   await otherTab.keyboard.press("Shift+P");
-  await expect(otherFlag).toBeVisible();
-  await expect(priorityFlag).toBeVisible();
+  await expect(otherTicketContent).toHaveClass(stripeClass);
+  await expect(ticketContent).toHaveClass(stripeClass);
+  await expect(priorityBadge).toBeVisible();
 });
 
 test.describe("keyboard actions with hidden columns", () => {
@@ -634,7 +641,11 @@ test("can disable priority color stripes from board settings", async ({ page }) 
   await page.getByRole("link", { name: "Open System Board" }).click();
 
   await expect(page).toHaveURL(/\/boards\/default$/);
-  await expect(page.getByTestId("ticket-content-ticket_1")).not.toHaveClass(/ticket-card__content--priority-color/);
+  const ticketContent = page.getByTestId("ticket-content-ticket_1");
+  await expect(ticketContent).toBeVisible();
+  await expect(ticketContent).not.toHaveClass(/\bticket-card__content--priority-color\b/);
+  await page.keyboard.press("Shift+P");
+  await expect(ticketContent).toHaveClass(/\bticket-card__content--priority-color\b/);
 });
 
 test("shows pinned boards in the header navigation", async ({ page }) => {

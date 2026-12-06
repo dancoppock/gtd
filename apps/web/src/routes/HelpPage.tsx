@@ -140,7 +140,7 @@ const shortcutGroups: ShortcutGroup[] = [
       },
       {
         keys: "Shift + P",
-        description: "Show or hide ticket priority flags. Each board remembers its setting in this browser.",
+        description: "Show or hide the colour-coded priority stripe on the left edge of tickets. Each board remembers its setting in this browser.",
       },
       {
         keys: "Shift + H",

@@ -21,7 +21,6 @@ type BoardColumnProps = {
   inlineEditingTitle?: string;
   showHeader?: boolean;
   showPriorityColors: boolean;
-  showPriorityFlags?: boolean;
   showTail?: boolean;
   selectedTicketId?: string | null;
   taggedTicketIds?: ReadonlySet<string>;
@@ -70,7 +69,6 @@ export function BoardColumn({
   inlineEditingTitle,
   showHeader = true,
   showPriorityColors,
-  showPriorityFlags,
   showTail = true,
   selectedTicketId = null,
   taggedTicketIds = new Set(),
@@ -210,7 +208,6 @@ export function BoardColumn({
                   onTitleUpdate={(nextTitle) => onInlineTitleUpdate(ticket, nextTitle)}
                   onTicketClick={(event) => onTicketClick?.(ticket, event)}
                   showPriorityColor={showPriorityColors && column.statusCategory !== "completed"}
-                  showPriorityFlag={showPriorityFlags}
                   viewMode={viewMode}
                 />
                 {inlineDraft?.anchorTicketId === ticket.id && inlineDraft.position === "below" ? inlineDraft.card : null}

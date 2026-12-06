@@ -234,7 +234,7 @@ Notable board-view behaviors:
 - swimlane order can be adjusted from the board view and is persisted through `PATCH /api/boards/:boardId/swimlane-order`
 - column collapse preferences are saved in browser local storage by board ID and column status key
 - tabs open to the same app address and board update when another tab changes column visibility
-- priority flag visibility is saved in browser local storage by board ID and synced across tabs
+- priority stripe visibility starts from the board setting, and Shift+P saves an override in browser local storage by board ID and syncs it across tabs
 - compact cards can be expanded individually
 - compact and full ticket views can be toggled globally per board session
 - board shortcuts support arrow-key selection, Vim-style title cursor movement, tagging, quick moves, quick priority changes, quick ticket creation, inline title editing, and modal editing
