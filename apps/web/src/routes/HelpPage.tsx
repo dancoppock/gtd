@@ -122,8 +122,8 @@ const shortcutGroups: ShortcutGroup[] = [
         description: "Prompt to delete tagged tickets, or the highlighted ticket when nothing is tagged.",
       },
       {
-        keys: "Return / Escape",
-        description: "Confirm or cancel a deletion in the confirmation dialog.",
+        keys: "Tab / Return / Escape",
+        description: "Switch between Delete and Cancel with Tab, activate the focused button with Return, or close the dialog with Escape.",
       },
     ],
   },

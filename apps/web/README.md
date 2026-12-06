@@ -22,7 +22,7 @@ This package contains the React frontend for the kanban app.
 - create and edit tickets in modal dialogs
 - convert title hashtags into labels when saving ticket modal changes
 - support inline title editing
-- confirm ticket, board, and label deletions in a modal with Return to confirm and Escape to cancel
+- confirm ticket, board, and label deletions in a modal with Delete focused by default, Tab to switch buttons, Return to activate, and Escape to close
 - reorder tickets with dnd-kit
 - move tickets across columns and persist the change through the reposition API
 - move tickets across swimlanes and persist the lane-label update

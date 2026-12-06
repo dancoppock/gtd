@@ -240,10 +240,7 @@ export function BoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [createTicketIntent, setCreateTicketIntent] = useState<CreateTicketIntent | null>(null);
-  const [ticketDeletion, setTicketDeletion] = useState<{
-    tickets: Ticket[];
-    errorMessage?: string;
-  } | null>(null);
+  const [ticketsToDelete, setTicketsToDelete] = useState<Ticket[] | null>(null);
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(() => new Set());
   const [inlineEditingCursorIndex, setInlineEditingCursorIndex] = useState<number | undefined>(undefined);
@@ -347,12 +344,12 @@ export function BoardPage() {
         queryClient.invalidateQueries({ queryKey: ["boards"] }),
         queryClient.invalidateQueries({ queryKey: ["labels"] }),
       ]);
-      setTicketDeletion(failedTickets.length > 0 ? {
-        tickets: failedTickets,
-        errorMessage: failedTickets.length === 1
-          ? "One ticket could not be deleted. You can try again."
-          : `${failedTickets.length} tickets could not be deleted. You can try again.`,
-      } : null);
+      setTicketsToDelete((currentTickets) => {
+        if (currentTickets !== tickets) {
+          return currentTickets;
+        }
+        return failedTickets.length > 0 ? failedTickets : null;
+      });
     },
   });
 
@@ -1744,9 +1741,16 @@ export function BoardPage() {
     setCreateTicketIntent({ statusKey, position, labels });
   }
 
+  function requestTicketDeletion(tickets: Ticket[]) {
+    if (!deleteTicketsMutation.isPending) {
+      deleteTicketsMutation.reset();
+      setTicketsToDelete(tickets);
+    }
+  }
+
   useEffect(() => {
     function shouldIgnoreShortcut(event: KeyboardEvent) {
-      if (createTicketIntent || editingTicket || quickCreateDraft || ticketDeletion) {
+      if (createTicketIntent || editingTicket || quickCreateDraft || ticketsToDelete) {
         return true;
       }
 
@@ -1767,7 +1771,7 @@ export function BoardPage() {
         if (tickets.length > 0) {
           event.preventDefault();
           if (!event.repeat && !event.isComposing) {
-            setTicketDeletion({ tickets });
+            requestTicketDeletion(tickets);
           }
         }
         return;
@@ -1979,6 +1983,7 @@ export function BoardPage() {
     collapsedStatusKeys,
     createTicketIntent,
     data,
+    deleteTicketsMutation.isPending,
     editingTicket,
     keyboardColumns,
     keyboardLanes,
@@ -1986,12 +1991,19 @@ export function BoardPage() {
     selectedTicketId,
     showPriorityFlags,
     taggedTicketIds,
-    ticketDeletion,
+    ticketsToDelete,
     titleCursorIndex,
     visibleTickets,
   ]);
 
-  const firstTicketToDelete = ticketDeletion?.tickets[0];
+  const firstTicketToDelete = ticketsToDelete?.[0];
+  const failedTicketCount = deleteTicketsMutation.data?.length ?? 0;
+  const ticketDeletionError = failedTicketCount === 0 ? undefined : failedTicketCount === 1
+    ? "One ticket could not be deleted. You can try again."
+    : `${failedTicketCount} tickets could not be deleted. You can try again.`;
+  const showEditorDeletionError = !ticketsToDelete && deleteTicketsMutation.data?.some(
+    (ticket) => ticket.id === editingTicket?.id,
+  );
   const inlineDraft = quickCreateDraft ? {
     anchorTicketId: quickCreateDraft.anchorTicketId,
     position: quickCreateDraft.position,
@@ -2066,6 +2078,9 @@ export function BoardPage() {
           </div>
 
           {quickCreateError ? <p className="labels-panel__error" role="alert">{quickCreateError}</p> : null}
+          {ticketDeletionError && !ticketsToDelete && !showEditorDeletionError ? (
+            <p className="labels-panel__error" role="alert">{ticketDeletionError}</p>
+          ) : null}
           <DndContext
             collisionDetection={detectBoardCollision}
             onDragCancel={handleDragCancel}
@@ -2300,7 +2315,8 @@ export function BoardPage() {
           columns={data.board.columns}
           availableLabels={data.board.availableLabels}
           onClose={() => setEditingTicket(null)}
-          onDelete={() => setTicketDeletion({ tickets: [editingTicket] })}
+          deleteErrorMessage={showEditorDeletionError ? ticketDeletionError : undefined}
+          onDelete={() => requestTicketDeletion([editingTicket])}
           onSubmit={async (input) => {
             const actualTicket = actualTicketsById.get(editingTicket.id) ?? null;
             await updateTicketMutation.mutateAsync({
@@ -2317,16 +2333,16 @@ export function BoardPage() {
           }}
         />
       ) : null}
-      {ticketDeletion && firstTicketToDelete ? (
+      {ticketsToDelete && firstTicketToDelete ? (
         <DeleteConfirmationDialog
-          title={ticketDeletion.tickets.length === 1 ? "Delete ticket?" : "Delete tickets?"}
-          description={ticketDeletion.tickets.length === 1
+          title={ticketsToDelete.length === 1 ? "Delete ticket?" : "Delete tickets?"}
+          description={ticketsToDelete.length === 1
             ? `“${firstTicketToDelete.title}” will be permanently deleted from every board.`
-            : `${ticketDeletion.tickets.length} selected tickets will be permanently deleted from every board.`}
-          errorMessage={ticketDeletion.errorMessage}
+            : `${ticketsToDelete.length} selected tickets will be permanently deleted from every board.`}
+          errorMessage={ticketDeletionError}
           isDeleting={deleteTicketsMutation.isPending}
-          onCancel={() => setTicketDeletion(null)}
-          onConfirm={() => deleteTicketsMutation.mutate(ticketDeletion.tickets)}
+          onCancel={() => setTicketsToDelete(null)}
+          onConfirm={() => deleteTicketsMutation.mutate(ticketsToDelete)}
         />
       ) : null}
     </main>

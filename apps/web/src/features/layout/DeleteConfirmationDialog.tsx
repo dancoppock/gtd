@@ -18,12 +18,15 @@ export function DeleteConfirmationDialog({
   onConfirm,
 }: DeleteConfirmationDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     dialog?.showModal();
+    deleteButtonRef.current?.focus();
     return () => dialog?.close();
   }, []);
 
@@ -37,17 +40,18 @@ export function DeleteConfirmationDialog({
       aria-describedby={descriptionId}
       onCancel={(event) => {
         event.preventDefault();
-        if (!isDeleting) {
-          onCancel();
-        }
+        onCancel();
       }}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === "Enter") {
+        if (event.key === "Tab") {
           event.preventDefault();
-          if (!event.repeat && !event.nativeEvent.isComposing && !isDeleting) {
-            onConfirm();
-          }
+          const nextButton = event.target === deleteButtonRef.current
+            ? cancelButtonRef.current
+            : deleteButtonRef.current;
+          nextButton?.focus();
+        } else if (event.key === "Enter" && (event.repeat || event.nativeEvent.isComposing)) {
+          event.preventDefault();
         }
       }}
     >
@@ -60,14 +64,15 @@ export function DeleteConfirmationDialog({
       {errorMessage ? <p className="labels-panel__error" role="alert">{errorMessage}</p> : null}
       <div className="modal-card__actions">
         <button
+          ref={cancelButtonRef}
           className="ghost-button"
           type="button"
-          aria-disabled={isDeleting}
-          onClick={() => { if (!isDeleting) onCancel(); }}
+          onClick={onCancel}
         >
-          Cancel
+          {isDeleting ? "Close" : "Cancel"}
         </button>
         <button
+          ref={deleteButtonRef}
           className="ghost-button danger-button"
           type="button"
           aria-disabled={isDeleting}

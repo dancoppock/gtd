@@ -2054,6 +2054,11 @@ button {
   background: var(--modal-backdrop);
 }
 
+.delete-confirmation-dialog button:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .modal-card__header h2 {
   margin: 0 0 6px;
 }

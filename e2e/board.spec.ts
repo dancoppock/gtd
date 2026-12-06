@@ -233,19 +233,36 @@ test("Escape clears all tagged tickets and keeps the keyboard highlight", async 
   await expect(highlightedTicket).toHaveAttribute("data-ticket-selected", "true");
 });
 
-test("confirms single-ticket deletion with Command+Backspace, Escape, and Return", async ({ page }) => {
+test("keeps focus in the deletion dialog and activates the focused option with Return", async ({ page }) => {
   const ticket = page.getByTestId("ticket-ticket_1");
   const confirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
+  const deleteButton = confirmation.getByRole("button", { name: "Delete" });
+  const cancelButton = confirmation.getByRole("button", { name: "Cancel" });
   await page.getByTestId("ticket-content-ticket_1").click();
 
   await page.keyboard.press("Meta+Backspace");
   await expect(confirmation).toContainText("Design ticket modal");
+  await expect(deleteButton).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(confirmation).toBeHidden();
   await expect(ticket).toBeVisible();
 
   await page.keyboard.press("Meta+Backspace");
-  await expect(confirmation).toBeVisible();
+  await expect(deleteButton).toBeFocused();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await expect(cancelButton).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(deleteButton).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(cancelButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(confirmation).toBeHidden();
+  await expect(ticket).toBeVisible();
+
+  await page.keyboard.press("Meta+Backspace");
+  await expect(deleteButton).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(confirmation).toBeHidden();
   await expect(ticket).toHaveCount(0);
@@ -253,6 +270,31 @@ test("confirms single-ticket deletion with Command+Backspace, Escape, and Return
   await page.reload();
   await expect(page.getByTestId("ticket-ticket_2")).toBeVisible();
   await expect(ticket).toHaveCount(0);
+});
+
+test("Escape closes the dialog during deletion and a failed response keeps it closed", async ({ page }) => {
+  const allowResponse = Promise.withResolvers<void>();
+  await page.route("**/api/tickets/ticket_1", async (route) => {
+    await allowResponse.promise;
+    await route.fulfill({ status: 500 });
+  }, { times: 1 });
+  const confirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
+  await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("Meta+Backspace");
+  await expect(confirmation.getByRole("button", { name: "Delete" })).toBeFocused();
+
+  try {
+    await page.keyboard.press("Enter");
+    await expect(confirmation.getByRole("button", { name: "Deleting…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+  } finally {
+    allowResponse.resolve();
+  }
+
+  await expect(page.getByRole("alert")).toContainText("One ticket could not be deleted");
+  await expect(confirmation).toBeHidden();
+  await expect(page.getByTestId("ticket-ticket_1")).toBeVisible();
 });
 
 test("deletes all tagged tickets with one confirmation", async ({ page }) => {

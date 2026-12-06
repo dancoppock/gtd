@@ -13,6 +13,7 @@ type TicketModalProps = {
   boardFilterLabels?: Label[];
   implicitLabels?: Label[];
   defaultStatusKey?: Ticket["statusKey"];
+  deleteErrorMessage?: string;
   onClose: () => void;
   onDelete?: () => void;
   onSubmit: (input: {
@@ -61,6 +62,7 @@ export function TicketModal({
   boardFilterLabels = [],
   implicitLabels = [],
   defaultStatusKey,
+  deleteErrorMessage,
   onClose,
   onDelete,
   onSubmit,
@@ -236,6 +238,7 @@ export function TicketModal({
             ) : null}
           </label>
 
+          {deleteErrorMessage ? <p className="labels-panel__error" role="alert">{deleteErrorMessage}</p> : null}
           <div className="modal-card__actions">
             <div className="modal-card__actions-secondary">
               {mode === "edit" && onDelete ? (
