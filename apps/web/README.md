@@ -50,7 +50,9 @@ This package contains the React frontend for the kanban app.
 - each expanded column body is a droppable area, including when it contains no tickets
 - each ticket is sortable within its column
 - the board keeps a visible filtered ticket list in memory during drag
+- keyboard navigation and ticket moves skip collapsed columns
 - on Mac, Command+Backspace opens a single confirmation for all tagged tickets, or for the highlighted ticket when nothing is tagged
+- press Escape in an empty title field to discard a new inline ticket opened with N or O, including the Shift variants
 - on drop, the frontend computes the moved ticket's visible neighbors
 - the frontend calls `POST /api/tickets/:ticketId/reposition`
 - in swimlane mode, drag/drop can update the label that determines the ticket's lane

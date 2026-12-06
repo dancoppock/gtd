@@ -1,7 +1,7 @@
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Column, Ticket } from "@gtd/contracts";
 import { useDroppable } from "@dnd-kit/core";
-import type { MouseEvent } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import type { TicketViewMode } from "./TicketViewToggle";
 import { SortableTicketCard } from "../tickets/SortableTicketCard";
@@ -14,6 +14,7 @@ type BoardColumnProps = {
   droppableId?: string;
   emptyMessage?: string | null;
   expandedTicketIds: ReadonlySet<string>;
+  inlineDraft?: { anchorTicketId: string; position: "above" | "below"; card: ReactNode };
   inlineEditingCursorIndex?: number;
   inlineEditingKey?: number;
   inlineEditingTicketId?: string | null;
@@ -61,6 +62,7 @@ export function BoardColumn({
   droppableId,
   emptyMessage = "No tickets match the current filters.",
   expandedTicketIds,
+  inlineDraft,
   inlineEditingCursorIndex,
   inlineEditingKey,
   inlineEditingTicketId = null,
@@ -187,26 +189,29 @@ export function BoardColumn({
         >
           {tickets.length > 0 ? (
             tickets.map((ticket) => (
-              <SortableTicketCard
-                key={ticket.id}
-                beginEditingCursorIndex={inlineEditingTicketId === ticket.id ? inlineEditingCursorIndex : undefined}
-                beginEditingKey={inlineEditingTicketId === ticket.id ? inlineEditingKey : undefined}
-                beginEditingTitle={inlineEditingTicketId === ticket.id ? inlineEditingTitle : undefined}
-                isExpanded={expandedTicketIds.has(ticket.id)}
-                isSelected={selectedTicketId === ticket.id}
-                isTagged={taggedTicketIds.has(ticket.id)}
-                titleCursorIndex={selectedTicketId === ticket.id ? titleCursorIndex : undefined}
-                ticket={ticket}
-                tone={column.statusCategory === "completed" ? "done" : "default"}
-                onEdit={() => onEditTicket(ticket)}
-                onTitleEditStart={() => onInlineTitleEditStart?.(ticket)}
-                onTitleEditEnd={() => onInlineTitleEditEnd?.(ticket)}
-                onToggleExpanded={() => onToggleTicketExpanded(ticket.id, { selectTicket: true })}
-                onTitleUpdate={(nextTitle) => onInlineTitleUpdate(ticket, nextTitle)}
-                onTicketClick={(event) => onTicketClick?.(ticket, event)}
-                showPriorityColor={showPriorityColors && column.statusCategory !== "completed"}
-                viewMode={viewMode}
-              />
+              <Fragment key={ticket.id}>
+                {inlineDraft?.anchorTicketId === ticket.id && inlineDraft.position === "above" ? inlineDraft.card : null}
+                <SortableTicketCard
+                  beginEditingCursorIndex={inlineEditingTicketId === ticket.id ? inlineEditingCursorIndex : undefined}
+                  beginEditingKey={inlineEditingTicketId === ticket.id ? inlineEditingKey : undefined}
+                  beginEditingTitle={inlineEditingTicketId === ticket.id ? inlineEditingTitle : undefined}
+                  isExpanded={expandedTicketIds.has(ticket.id)}
+                  isSelected={selectedTicketId === ticket.id}
+                  isTagged={taggedTicketIds.has(ticket.id)}
+                  titleCursorIndex={selectedTicketId === ticket.id ? titleCursorIndex : undefined}
+                  ticket={ticket}
+                  tone={column.statusCategory === "completed" ? "done" : "default"}
+                  onEdit={() => onEditTicket(ticket)}
+                  onTitleEditStart={() => onInlineTitleEditStart?.(ticket)}
+                  onTitleEditEnd={() => onInlineTitleEditEnd?.(ticket)}
+                  onToggleExpanded={() => onToggleTicketExpanded(ticket.id, { selectTicket: true })}
+                  onTitleUpdate={(nextTitle) => onInlineTitleUpdate(ticket, nextTitle)}
+                  onTicketClick={(event) => onTicketClick?.(ticket, event)}
+                  showPriorityColor={showPriorityColors && column.statusCategory !== "completed"}
+                  viewMode={viewMode}
+                />
+                {inlineDraft?.anchorTicketId === ticket.id && inlineDraft.position === "below" ? inlineDraft.card : null}
+              </Fragment>
             ))
           ) : (
             <div className={`board-column__empty ${emptyMessage ? "" : "board-column__empty--quiet"}`}>

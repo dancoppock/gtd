@@ -19,11 +19,11 @@ const shortcutGroups: ShortcutGroup[] = [
       },
       {
         keys: "Left / Right or h / l",
-        description: "Jump to the nearest available ticket in another column, wrapping across columns when needed.",
+        description: "Jump to the nearest available ticket in another visible column, wrapping across columns when needed.",
       },
       {
         keys: "Up / Down or k / j",
-        description: "Move through the visible stack in the current column, wrapping from end to start.",
+        description: "Move through the current column. With no selection, start in the leftmost visible column with tickets.",
       },
       {
         keys: "0 / $",
@@ -61,7 +61,7 @@ const shortcutGroups: ShortcutGroup[] = [
     shortcuts: [
       {
         keys: "Cmd + Arrow or Cmd + h/j/k/l",
-        description: "Move tagged tickets as a group, or the selected ticket when nothing is tagged. In swimlane view, Up/Down can move tickets between swimlanes.",
+        description: "Move tagged tickets as a group, or move the selected ticket when nothing is tagged. Left/Right skip hidden columns. In swimlane view, Up/Down can move tickets between swimlanes.",
       },
       {
         keys: "Option + Arrow or Option + h/j/k/l",
@@ -83,6 +83,10 @@ const shortcutGroups: ShortcutGroup[] = [
       {
         keys: "Shift + N or Shift + O",
         description: "Create a ticket above the selected ticket and start inline title editing.",
+      },
+      {
+        keys: "Escape",
+        description: "Discard a new inline ticket while its title is empty.",
       },
       {
         keys: "Enter",

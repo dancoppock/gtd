@@ -88,6 +88,74 @@ test("shares column visibility with new and already-open tabs", async ({ page, c
   await expect(newTab.getByRole("button", { name: "Expand Active" })).toBeVisible();
 });
 
+test.describe("keyboard actions with hidden columns", () => {
+  test.beforeEach(async ({ page, request }) => {
+    const response = await request.post(`${apiBaseURL}/api/boards`, {
+      data: {
+        name: "Keyboard Board",
+        columns: [
+          { name: "Todo", statusKey: "todo" },
+          { name: "Doing", statusKey: "in_progress" },
+          { name: "Done", statusKey: "done" },
+        ],
+      },
+    });
+    expect(response.ok()).toBe(true);
+    await page.goto("/boards/keyboard-board");
+  });
+
+  test("navigates between visible columns and enters the leftmost visible stack", async ({ page }) => {
+    await page.getByRole("button", { name: "Collapse Todo" }).click();
+    for (const key of ["ArrowDown", "ArrowUp"]) {
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Expand Todo" })).toBeVisible();
+      await expect(page.getByTestId("ticket-ticket_2")).toBeVisible();
+      await page.keyboard.press(key);
+      await expect(page.getByTestId("ticket-ticket_2")).toHaveAttribute("data-ticket-selected", "true");
+    }
+
+    await page.getByRole("button", { name: "Expand Todo" }).click();
+    await page.getByRole("button", { name: "Collapse Doing" }).click();
+    await page.getByTestId("ticket-content-ticket_1").click();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("ticket-ticket_3")).toHaveAttribute("data-ticket-selected", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-selected", "true");
+  });
+
+  for (const tagged of [false, true]) {
+    test(`moves ${tagged ? "tagged tickets" : "a single ticket"} past a hidden column`, async ({ page, request }) => {
+      if (tagged) {
+        const response = await request.patch(`${apiBaseURL}/api/tickets/ticket_2`, {
+          data: { statusKey: "todo" },
+        });
+        expect(response.ok()).toBe(true);
+        await page.reload();
+      }
+
+      await page.getByRole("button", { name: "Collapse Doing" }).click();
+      const movingTicketIds = tagged ? ["ticket_1", "ticket_2"] : ["ticket_1"];
+      for (const ticketId of movingTicketIds) {
+        await page.getByTestId(`ticket-content-${ticketId}`).click({ modifiers: tagged ? ["Shift"] : [] });
+      }
+
+      const moveResponses = movingTicketIds.map((ticketId) => page.waitForResponse((response) =>
+        response.url().endsWith(`/api/tickets/${ticketId}/reposition`) && response.ok(),
+      ));
+      await page.keyboard.press("Meta+ArrowRight");
+      for (const response of await Promise.all(moveResponses)) {
+        expect(response.request().postDataJSON()).toMatchObject({ statusKey: "done" });
+      }
+
+      await page.reload();
+      const done = page.getByTestId("column-body-done");
+      for (const ticketId of movingTicketIds) {
+        await expect(done.getByTestId(`ticket-${ticketId}`)).toBeVisible();
+      }
+    });
+  }
+});
+
 test("opens the highlighted ticket edit modal with Command+Enter", async ({ page }) => {
   await page.getByTestId("ticket-content-ticket_1").click();
   await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-selected", "true");
@@ -184,19 +252,75 @@ test("confirms deletion from the ticket editor and preserves edits on cancel", a
 for (const shortcut of ["n", "o", "Shift+N", "Shift+O"]) {
   test(`creates a medium-priority ticket with ${shortcut}`, async ({ page }) => {
     await page.getByTestId("ticket-content-ticket_1").click();
+    await page.keyboard.press(shortcut);
+    const draftTitle = page.getByRole("textbox", { name: "New ticket title" });
+    await expect(draftTitle).toBeFocused();
+    await expect(draftTitle).toHaveValue("");
+    await draftTitle.fill("Keyboard-created ticket");
 
     const created = page.waitForResponse((response) =>
       response.request().method() === "POST" && response.url().endsWith("/api/boards/board_default/tickets"),
     );
-    await page.keyboard.press(shortcut);
+    await draftTitle.press("Enter");
 
     const response = await created;
     expect(response.ok()).toBe(true);
     const ticket = await response.json();
     expect(ticket.priority).toBe("medium");
-    await expect(page.getByTestId(`ticket-title-input-${ticket.id}`)).toBeFocused();
+    expect(ticket.title).toBe("Keyboard-created ticket");
+    await expect(draftTitle).toBeHidden();
+    await expect(page.getByTestId(`ticket-${ticket.id}`)).toHaveAttribute("data-ticket-selected", "true");
+    const ticketIds = await page.getByTestId(`column-body-${systemActiveStatusKey}`)
+      .locator("[data-ticket-id]")
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-ticket-id")));
+    expect(ticketIds.indexOf(ticket.id) - ticketIds.indexOf("ticket_1")).toBe(shortcut.startsWith("Shift") ? -1 : 1);
   });
 }
+
+test("Escape discards an empty shortcut draft without saving or deleting a ticket", async ({ page }) => {
+  const ticketWrites: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/") && request.url().includes("/tickets") && request.method() !== "GET") {
+      ticketWrites.push(request.method());
+    }
+  });
+  await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("o");
+  const draftTitle = page.getByRole("textbox", { name: "New ticket title" });
+  await expect(draftTitle).toBeFocused();
+  await expect(draftTitle).toHaveValue("");
+  await draftTitle.fill("Changed my mind");
+  await draftTitle.clear();
+  await draftTitle.press("Escape");
+
+  await expect(draftTitle).toBeHidden();
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-selected", "true");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("ticket-ticket_1")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New ticket", exact: true })).toHaveCount(0);
+  expect(ticketWrites).toEqual([]);
+});
+
+test("Escape keeps the ticket when editing an existing title or leaving a non-empty draft", async ({ page }) => {
+  await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("Enter");
+  const existingTitle = page.getByTestId("ticket-title-input-ticket_1");
+  await existingTitle.clear();
+  await existingTitle.press("Escape");
+  await expect(page.getByTestId("ticket-title-ticket_1")).toContainText("Design ticket modal");
+
+  await page.keyboard.press("n");
+  const draftTitle = page.getByRole("textbox", { name: "New ticket title" });
+  await draftTitle.fill("Discard these edits");
+  const created = page.waitForResponse((response) =>
+    response.request().method() === "POST" && response.url().endsWith("/api/boards/board_default/tickets"),
+  );
+  await draftTitle.press("Escape");
+  const ticket = await (await created).json();
+  await expect(draftTitle).toBeHidden();
+  await expect(page.getByTestId(`ticket-title-${ticket.id}`)).toHaveText("New ticket");
+});
 
 test("filters tickets by priority, label, and search text", async ({ page }) => {
   await page.getByRole("button", { name: "Expand filters panel" }).click();

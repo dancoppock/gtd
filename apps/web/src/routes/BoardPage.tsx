@@ -223,6 +223,17 @@ type CreateTicketIntent = {
   labels: string[];
 };
 
+type QuickCreateDraft = {
+  boardId: string;
+  anchorTicketId: string;
+  position: "above" | "below";
+  ticket: Ticket;
+  statusKey: Ticket["statusKey"];
+  labels: string[];
+  prevVisibleTicketId: string | null;
+  nextVisibleTicketId: string | null;
+};
+
 export function BoardPage() {
   const { boardSlug = "default" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -238,6 +249,9 @@ export function BoardPage() {
   const [inlineEditingKey, setInlineEditingKey] = useState(0);
   const [inlineEditingTicketId, setInlineEditingTicketId] = useState<string | null>(null);
   const [inlineEditingTitle, setInlineEditingTitle] = useState<string | undefined>(undefined);
+  const [quickCreateDraft, setQuickCreateDraft] = useState<QuickCreateDraft | null>(null);
+  const [quickCreateError, setQuickCreateError] = useState<string | null>(null);
+  const savingQuickCreateDraft = useRef<QuickCreateDraft | null>(null);
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [showSwimlanes, setShowSwimlanes] = useState(false);
@@ -386,6 +400,10 @@ export function BoardPage() {
   const data = boardQuery.data;
   const boardId = data?.board.id;
   const { collapsedStatusKeys, toggleColumn } = useCollapsedColumns(data?.board);
+  const keyboardColumns = useMemo(
+    () => data?.board.columns.filter((column) => !collapsedStatusKeys.has(column.statusKey)) ?? [],
+    [collapsedStatusKeys, data?.board.columns],
+  );
   const boardSwimlaneDefault = data?.board.swimlaneLayout === "labels";
   const actualTicketsById = useMemo(
     () => new Map((data?.tickets ?? []).map((ticket) => [ticket.id, ticket])),
@@ -486,6 +504,8 @@ export function BoardPage() {
       setInlineEditingCursorIndex(undefined);
       setInlineEditingTicketId(null);
       setInlineEditingTitle(undefined);
+      setQuickCreateDraft(null);
+      setQuickCreateError(null);
       setTitleCursorIndex(0);
     }
   }, [boardId, boardSwimlaneDefault]);
@@ -514,6 +534,19 @@ export function BoardPage() {
         : nextTaggedTicketIds;
     });
   }, [visibleTickets]);
+
+  useEffect(() => {
+    setQuickCreateDraft((draft) => {
+      if (!draft || savingQuickCreateDraft.current === draft) {
+        return draft;
+      }
+
+      const isAnchorVisible = keyboardLanes.some((lane) => lane.tickets.some((ticket) =>
+        ticket.id === draft.anchorTicketId && !collapsedStatusKeys.has(ticket.statusKey),
+      ));
+      return isAnchorVisible ? draft : null;
+    });
+  }, [collapsedStatusKeys, keyboardLanes]);
 
   useEffect(() => {
     const selectedTicket = selectedTicketId
@@ -1009,7 +1042,7 @@ export function BoardPage() {
     }
 
     const statusKey = firstTaggedTicket.statusKey;
-    if (taggedTickets.some((ticket) => ticket.statusKey !== statusKey)) {
+    if (collapsedStatusKeys.has(statusKey) || taggedTickets.some((ticket) => ticket.statusKey !== statusKey)) {
       return null;
     }
 
@@ -1025,6 +1058,15 @@ export function BoardPage() {
     }
 
     return data.board.columns.flatMap((column) => nextGroups.get(column.statusKey) ?? []);
+  }
+
+  function getTaggedMoveDestination(statusKey: Ticket["statusKey"], direction: "left" | "right") {
+    const sourceIndex = keyboardColumns.findIndex((column) => column.statusKey === statusKey);
+    if (sourceIndex < 0) {
+      return undefined;
+    }
+
+    return keyboardColumns[sourceIndex + (direction === "left" ? -1 : 1)];
   }
 
   function moveTaggedTicketsVertically(direction: "up" | "down") {
@@ -1135,10 +1177,7 @@ export function BoardPage() {
       return null;
     }
 
-    const sourceColumnIndex = data.board.columns.findIndex(
-      (column) => column.statusKey === taggedContext.statusKey,
-    );
-    const destinationColumn = data.board.columns[sourceColumnIndex + (direction === "left" ? -1 : 1)];
+    const destinationColumn = getTaggedMoveDestination(taggedContext.statusKey, direction);
 
     if (!destinationColumn) {
       return null;
@@ -1286,8 +1325,7 @@ export function BoardPage() {
     }
 
     const sourceStatusKey = taggedTickets[0]?.statusKey;
-    const sourceColumnIndex = data.board.columns.findIndex((column) => column.statusKey === sourceStatusKey);
-    const destinationColumn = data.board.columns[sourceColumnIndex + (direction === "left" ? -1 : 1)];
+    const destinationColumn = sourceStatusKey && getTaggedMoveDestination(sourceStatusKey, direction);
 
     if (!sourceStatusKey || !destinationColumn) {
       return;
@@ -1372,7 +1410,7 @@ export function BoardPage() {
     const movingTickets = getKeyboardActionTickets();
     const firstMovingTicket = movingTickets[0];
 
-    if (!firstMovingTicket) {
+    if (!firstMovingTicket || collapsedStatusKeys.has(firstMovingTicket.statusKey)) {
       return false;
     }
 
@@ -1439,14 +1477,14 @@ export function BoardPage() {
   }
 
   function handleKeyboardTagRange(direction: "up" | "down") {
-    if (!data) {
-      return;
-    }
-
+    const selectedTicket = findVisibleTicket(selectedTicketId);
+    const rangeStartId = selectedTicket && !collapsedStatusKeys.has(selectedTicket.statusKey)
+      ? selectedTicket.id
+      : null;
     const nextTicketId = getNextTicketId(
-      data.board.columns,
+      keyboardColumns,
       keyboardLanes,
-      selectedTicketId,
+      rangeStartId,
       direction,
     );
 
@@ -1458,16 +1496,16 @@ export function BoardPage() {
       const nextTaggedTicketIds = new Set(currentTaggedTicketIds);
 
       if (
-        selectedTicketId &&
-        nextTaggedTicketIds.has(selectedTicketId) &&
+        rangeStartId &&
+        nextTaggedTicketIds.has(rangeStartId) &&
         nextTaggedTicketIds.has(nextTicketId)
       ) {
-        nextTaggedTicketIds.delete(selectedTicketId);
+        nextTaggedTicketIds.delete(rangeStartId);
         return nextTaggedTicketIds;
       }
 
-      if (selectedTicketId) {
-        nextTaggedTicketIds.add(selectedTicketId);
+      if (rangeStartId) {
+        nextTaggedTicketIds.add(rangeStartId);
       }
 
       nextTaggedTicketIds.add(nextTicketId);
@@ -1489,8 +1527,8 @@ export function BoardPage() {
       return false;
     }
 
-    const overId = getTicketMoveTarget(data.board.columns, keyboardLanes, selectedTicketId, direction);
-    const columnIds = new Set(data.board.columns.map((column) => column.id));
+    const overId = getTicketMoveTarget(keyboardColumns, keyboardLanes, selectedTicketId, direction);
+    const columnIds = new Set(keyboardColumns.map((column) => column.id));
 
     if (!overId || (showSwimlanes && columnIds.has(overId) && (direction === "up" || direction === "down"))) {
       return false;
@@ -1588,35 +1626,32 @@ export function BoardPage() {
     return lane && lane.key !== UNLABELED_SWIMLANE_KEY ? [lane.name] : [];
   }
 
-  async function handleQuickCreate(position: "above" | "below") {
-    if (!data || !selectedTicketId) {
+  function handleQuickCreate(position: "above" | "below") {
+    if (!data || !selectedTicketId || quickCreateDraft) {
       return;
     }
 
     const selectedTicket = visibleTickets.find((ticket) => ticket.id === selectedTicketId);
-    if (!selectedTicket) {
+    if (!selectedTicket || collapsedStatusKeys.has(selectedTicket.statusKey)) {
       return;
     }
 
     const laneLabels = findLaneLabelsForTicket(selectedTicket);
-    const nextTicket = await createTicketMutation.mutateAsync({
-      statusKey: resolveMutationStatusKey(
-        data.board.isSystem,
-        selectedTicket.statusKey,
-        actualTicketsById.get(selectedTicket.id) ?? selectedTicket,
-      ),
-      title: "New ticket",
-      description: "",
-      priority: "medium",
-      labels: buildCreateTicketLabels([], laneLabels, data.board.filterLabels, data.board.defaultLabel),
-      position: position === "above" ? "top" : "bottom",
-    });
+    const { defaultLabel, filterLabels } = data.board;
+    const labels = buildCreateTicketLabels([], laneLabels, filterLabels, defaultLabel);
+    if (defaultLabel && !filterLabels.some((label) => labels.some((name) => normalizeLabelName(name) === label.normalizedName))) {
+      labels.push(defaultLabel.name);
+    }
     const sameLaneTickets = showSwimlanes
       ? (swimlanes
           .find((swimlane) => swimlane.tickets.some((ticket) => ticket.id === selectedTicket.id))
           ?.tickets.filter((ticket) => ticket.statusKey === selectedTicket.statusKey) ?? [])
       : visibleTickets.filter((ticket) => ticket.statusKey === selectedTicket.statusKey);
     const selectedIndex = sameLaneTickets.findIndex((ticket) => ticket.id === selectedTicket.id);
+    if (selectedIndex < 0) {
+      return;
+    }
+
     const prevVisibleTicketId =
       position === "above"
         ? (sameLaneTickets[selectedIndex - 1]?.id ?? null)
@@ -1626,19 +1661,77 @@ export function BoardPage() {
         ? selectedTicket.id
         : (sameLaneTickets[selectedIndex + 1]?.id ?? null);
 
-    await repositionTicketMutation.mutateAsync({
-      ticketId: nextTicket.id,
-      input: {
-        statusKey: resolveMutationStatusKey(
-          data.board.isSystem,
-          selectedTicket.statusKey,
-          actualTicketsById.get(selectedTicket.id) ?? selectedTicket,
-        ),
-        prevVisibleTicketId,
-        nextVisibleTicketId,
+    setQuickCreateError(null);
+    setQuickCreateDraft({
+      boardId: data.board.id,
+      anchorTicketId: selectedTicket.id,
+      position,
+      ticket: {
+        ...selectedTicket,
+        id: "quick-create-draft",
+        title: "New ticket",
+        description: "",
+        priority: "medium",
+        labels: data.board.availableLabels.filter((label) => labels.includes(label.name)),
       },
+      statusKey: resolveMutationStatusKey(
+        data.board.isSystem,
+        selectedTicket.statusKey,
+        actualTicketsById.get(selectedTicket.id) ?? selectedTicket,
+      ),
+      labels,
+      prevVisibleTicketId,
+      nextVisibleTicketId,
     });
-    requestInlineTitleEdit(nextTicket.id, "");
+  }
+
+  async function finishQuickCreate(draft: QuickCreateDraft, title: string, action: "save" | "escape") {
+    if (savingQuickCreateDraft.current === draft) {
+      return;
+    }
+
+    if (action === "escape" && title === "") {
+      setQuickCreateDraft((currentDraft) => currentDraft === draft ? null : currentDraft);
+      return;
+    }
+
+    const titleToSave = action === "save" && title ? stripHashtagsFromTitle(title) : draft.ticket.title;
+    if (!titleToSave) {
+      throw new Error("Title cannot be empty");
+    }
+
+    savingQuickCreateDraft.current = draft;
+    try {
+      const nextTicket = await createTicket(draft.boardId, {
+        statusKey: draft.statusKey,
+        title: titleToSave,
+        description: "",
+        priority: draft.ticket.priority,
+        labels: [...draft.labels, ...extractHashtagLabels(action === "save" ? title : "")],
+        position: draft.position === "above" ? "top" : "bottom",
+      });
+
+      try {
+        await repositionTicketMutation.mutateAsync({
+          ticketId: nextTicket.id,
+          input: {
+            statusKey: draft.statusKey,
+            prevVisibleTicketId: draft.prevVisibleTicketId,
+            nextVisibleTicketId: draft.nextVisibleTicketId,
+          },
+        });
+      } catch {
+        setQuickCreateError("Ticket created, but its position could not be saved.");
+      }
+
+      void queryClient.invalidateQueries({ queryKey: ["labels"] });
+      setQuickCreateDraft((currentDraft) => currentDraft === draft ? null : currentDraft);
+      setSelectedTicketId((currentId) => currentId === draft.anchorTicketId ? nextTicket.id : currentId);
+    } finally {
+      if (savingQuickCreateDraft.current === draft) {
+        savingQuickCreateDraft.current = null;
+      }
+    }
   }
 
   function openCreateTicket(
@@ -1651,7 +1744,7 @@ export function BoardPage() {
 
   useEffect(() => {
     function shouldIgnoreShortcut(event: KeyboardEvent) {
-      if (createTicketIntent || editingTicket || ticketDeletion) {
+      if (createTicketIntent || editingTicket || quickCreateDraft || ticketDeletion) {
         return true;
       }
 
@@ -1728,7 +1821,7 @@ export function BoardPage() {
         }
 
         const nextTicketId = getNextTicketId(
-          data.board.columns,
+          keyboardColumns,
           keyboardLanes,
           selectedTicketId,
           direction,
@@ -1783,7 +1876,7 @@ export function BoardPage() {
 
       if (event.key.toLowerCase() === "o" || event.key.toLowerCase() === "n") {
         event.preventDefault();
-        void handleQuickCreate(event.shiftKey ? "above" : "below");
+        handleQuickCreate(event.shiftKey ? "above" : "below");
         return;
       }
 
@@ -1871,10 +1964,13 @@ export function BoardPage() {
     // The shortcut listener intentionally closes over the latest board state and rebinds as it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    collapsedStatusKeys,
     createTicketIntent,
     data,
     editingTicket,
+    keyboardColumns,
     keyboardLanes,
+    quickCreateDraft,
     selectedTicketId,
     taggedTicketIds,
     ticketDeletion,
@@ -1883,6 +1979,21 @@ export function BoardPage() {
   ]);
 
   const firstTicketToDelete = ticketDeletion?.tickets[0];
+  const inlineDraft = quickCreateDraft ? {
+    anchorTicketId: quickCreateDraft.anchorTicketId,
+    position: quickCreateDraft.position,
+    card: (
+      <TicketCard
+        beginEditingKey={0}
+        beginEditingTitle=""
+        ticket={quickCreateDraft.ticket}
+        tone={resolveTicketTone(data?.board.columns ?? [], quickCreateDraft.ticket)}
+        showPriorityColor={data?.board.showPriorityColors}
+        viewMode={ticketViewMode}
+        onFinishDraft={(title, action) => finishQuickCreate(quickCreateDraft, title, action)}
+      />
+    ),
+  } : undefined;
 
   return (
     <main className="page-shell">
@@ -1940,6 +2051,7 @@ export function BoardPage() {
             />
           </div>
 
+          {quickCreateError ? <p className="labels-panel__error" role="alert">{quickCreateError}</p> : null}
           <DndContext
             collisionDetection={detectBoardCollision}
             onDragCancel={handleDragCancel}
@@ -2036,6 +2148,7 @@ export function BoardPage() {
                               droppableId={buildSwimlaneDropTargetId(swimlane.key, column.id)}
                               emptyMessage={null}
                               expandedTicketIds={expandedTicketIds}
+                              inlineDraft={inlineDraft}
                               inlineEditingCursorIndex={inlineEditingCursorIndex}
                               inlineEditingKey={inlineEditingKey}
                               inlineEditingTicketId={inlineEditingTicketId}
@@ -2081,6 +2194,7 @@ export function BoardPage() {
                       collapsed={collapsedStatusKeys.has(column.statusKey)}
                       column={column}
                       expandedTicketIds={expandedTicketIds}
+                      inlineDraft={inlineDraft}
                       inlineEditingCursorIndex={inlineEditingCursorIndex}
                       inlineEditingKey={inlineEditingKey}
                       inlineEditingTicketId={inlineEditingTicketId}

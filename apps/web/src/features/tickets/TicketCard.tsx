@@ -23,9 +23,10 @@ type TicketCardProps = {
   titleCursorIndex?: number;
   ticket: Ticket;
   tone?: TicketCardTone;
-  onEdit: () => void;
+  onEdit?: () => void;
   onTitleEditStart?: () => void;
   onTitleEditEnd?: () => void;
+  onFinishDraft?: (title: string, action: "save" | "escape") => Promise<void>;
   onToggleExpanded?: () => void;
   onTitleUpdate?: (nextTitle: string) => Promise<void>;
   showPriorityColor?: boolean;
@@ -47,6 +48,7 @@ export function TicketCard({
   onEdit,
   onTitleEditStart,
   onTitleEditEnd,
+  onFinishDraft,
   onToggleExpanded,
   onTitleUpdate,
   showPriorityColor = false,
@@ -64,6 +66,7 @@ export function TicketCard({
   const [isDescriptionFullyExpanded, setIsDescriptionFullyExpanded] = useState(false);
   const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
+  const isFinishingDraft = useRef(false);
   const descriptionRef = useRef<HTMLParagraphElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const titleClickTimeoutRef = useRef<number | null>(null);
@@ -140,7 +143,30 @@ export function TicketCard({
     onTitleEditEnd?.();
   }
 
+  async function finishDraft(action: "save" | "escape") {
+    if (!onFinishDraft || isFinishingDraft.current) {
+      return;
+    }
+
+    isFinishingDraft.current = true;
+    setIsSavingTitle(true);
+    setTitleError(null);
+    try {
+      await onFinishDraft(draftTitle.trim(), action);
+    } catch (error) {
+      setTitleError(error instanceof Error ? error.message : "Ticket creation failed");
+    } finally {
+      isFinishingDraft.current = false;
+      setIsSavingTitle(false);
+    }
+  }
+
   async function commitTitleEdit() {
+    if (onFinishDraft) {
+      await finishDraft("save");
+      return;
+    }
+
     const trimmedTitle = draftTitle.trim();
 
     if (!trimmedTitle) {
@@ -184,7 +210,11 @@ export function TicketCard({
 
     if (event.key === "Escape") {
       event.preventDefault();
-      cancelTitleEdit();
+      if (onFinishDraft) {
+        void finishDraft("escape");
+      } else {
+        cancelTitleEdit();
+      }
     }
   }
 
@@ -294,11 +324,12 @@ export function TicketCard({
                 <div className="ticket-card__title-editor">
                   <input
                     ref={titleInputRef}
-                    aria-label={`Edit title for ${ticket.title}`}
+                    aria-label={onFinishDraft ? "New ticket title" : `Edit title for ${ticket.title}`}
                     className="ticket-card__title-input"
                     data-testid={`ticket-title-input-${ticket.id}`}
-                    disabled={isSavingTitle}
+                    disabled={isSavingTitle && !onFinishDraft}
                     maxLength={200}
+                    readOnly={isSavingTitle && Boolean(onFinishDraft)}
                     value={draftTitle}
                     onBlur={() => {
                       void commitTitleEdit();

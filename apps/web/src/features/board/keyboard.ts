@@ -122,12 +122,7 @@ function defaultTicket(rows: Ticket[][][], direction: TicketNavigationDirection)
     }
   }
 
-  const columnRange =
-    direction === "right"
-      ? Array.from({ length: rows[0]!.length }, (_, index) => index)
-      : Array.from({ length: rows[0]!.length }, (_, index) => index);
-
-  for (const columnIndex of columnRange) {
+  for (let columnIndex = 0; columnIndex < rows[0]!.length; columnIndex += 1) {
     const ticket =
       direction === "up" ? lastTicketInColumn(rows, columnIndex) : firstTicketInColumn(rows, columnIndex);
 
