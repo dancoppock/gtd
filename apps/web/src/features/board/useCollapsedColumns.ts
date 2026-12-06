@@ -1,8 +1,12 @@
 import type { BoardDetail } from "@gtd/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+function boardStoragePrefix(boardId: string) {
+  return `gtd:collapsed-column:${boardId}:`;
+}
 
 function columnStorageKey(boardId: string, statusKey: string) {
-  return `gtd:collapsed-column:${boardId}:${statusKey}`;
+  return `${boardStoragePrefix(boardId)}${statusKey}`;
 }
 
 function readCollapsedStatusKeys(board: BoardDetail) {
@@ -29,6 +33,28 @@ export function useCollapsedColumns(board: BoardDetail | undefined) {
     collapsedStatusKeys = board ? readCollapsedStatusKeys(board) : new Set();
     setPreferences({ boardId, statusKeys: collapsedStatusKeys });
   }
+
+  useEffect(() => {
+    if (!board) {
+      return;
+    }
+
+    const prefix = boardStoragePrefix(board.id);
+    const syncColumns = (event: StorageEvent) => {
+      if (
+        (event.key === null || event.key.startsWith(prefix)) &&
+        event.storageArea === window.localStorage
+      ) {
+        const statusKeys = readCollapsedStatusKeys(board);
+        setPreferences((current) =>
+          current.boardId === board.id ? { boardId: board.id, statusKeys } : current,
+        );
+      }
+    };
+
+    window.addEventListener("storage", syncColumns);
+    return () => window.removeEventListener("storage", syncColumns);
+  }, [board]);
 
   function toggleColumn(statusKey: string) {
     if (!boardId) {

@@ -28,12 +28,11 @@ test("loads the seeded kanban board", async ({ page }) => {
   await expect(page.getByTestId(`column-${systemDoneStatusKey}`)).toContainText("Seed default board");
 });
 
-test("remembers column visibility separately for each board", async ({ page, request }) => {
+test("remembers each board's column visibility when switching with the slash shortcut", async ({ page, request }) => {
   for (const name of ["Work", "Personal"]) {
     const response = await request.post(`${apiBaseURL}/api/boards`, {
       data: {
         name,
-        isPinned: true,
         columns: [{ name: "Todo", statusKey: "todo" }, { name: "Done", statusKey: "done" }],
       },
     });
@@ -43,22 +42,50 @@ test("remembers column visibility separately for each board", async ({ page, req
   await page.goto("/boards/work");
   const collapseDone = page.getByRole("button", { name: "Collapse Done" });
   const expandDone = page.getByRole("button", { name: "Expand Done" });
+  const collapseTodo = page.getByRole("button", { name: "Collapse Todo" });
   await collapseDone.click();
   await page.reload();
   await expect(expandDone).toBeVisible();
-  await expect(page.getByRole("button", { name: "Collapse Todo" })).toBeVisible();
+  await expect(collapseTodo).toBeVisible();
   await expect(page.getByTestId("column-body-done")).toHaveCount(0);
 
-  const pinnedBoards = page.getByRole("navigation", { name: "Pinned boards" });
-  await pinnedBoards.getByRole("link", { name: "Personal" }).click();
-  await expect(page.getByRole("heading", { name: "Personal" })).toBeVisible();
-  await expect(collapseDone).toBeVisible();
+  async function switchBoard(name: string) {
+    await page.keyboard.press("/");
+    const finder = page.getByRole("combobox", { name: "Find a board" });
+    await finder.fill(name);
+    await finder.press("Enter");
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
 
-  await pinnedBoards.getByRole("link", { name: "Work" }).click();
+  await switchBoard("Personal");
+  await expect(collapseDone).toBeVisible();
+  await collapseTodo.click();
+
+  await switchBoard("Work");
   await expect(expandDone).toBeVisible();
+  await expect(collapseTodo).toBeVisible();
   await expandDone.click();
   await page.reload();
   await expect(collapseDone).toBeVisible();
+
+  await switchBoard("Personal");
+  await expect(page.getByRole("button", { name: "Expand Todo" })).toBeVisible();
+  await expect(collapseDone).toBeVisible();
+});
+
+test("shares column visibility with new and already-open tabs", async ({ page, context }) => {
+  await page.getByRole("button", { name: "Collapse Done" }).click();
+
+  const newTab = await context.newPage();
+  await newTab.goto("/boards/default");
+  await expect(newTab.getByRole("button", { name: "Expand Done" })).toBeVisible();
+
+  await newTab.getByRole("button", { name: "Collapse Active" }).click();
+  await expect(page.getByRole("button", { name: "Expand Active" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Expand Done" }).click();
+  await expect(newTab.getByRole("button", { name: "Collapse Done" })).toBeVisible();
+  await expect(newTab.getByRole("button", { name: "Expand Active" })).toBeVisible();
 });
 
 test("opens the highlighted ticket edit modal with Command+Enter", async ({ page }) => {
