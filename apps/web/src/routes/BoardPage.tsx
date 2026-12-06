@@ -1849,7 +1849,8 @@ export function BoardPage() {
         return;
       }
 
-      if (event.shiftKey && event.key.toLowerCase() === "t") {
+      const isBoardEscape = event.key === "Escape" && !event.defaultPrevented && !activeTicketId;
+      if (isBoardEscape || (event.shiftKey && event.key.toLowerCase() === "t")) {
         event.preventDefault();
         setTaggedTicketIds(new Set());
         return;
@@ -1964,6 +1965,7 @@ export function BoardPage() {
     // The shortcut listener intentionally closes over the latest board state and rebinds as it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    activeTicketId,
     collapsedStatusKeys,
     createTicketIntent,
     data,

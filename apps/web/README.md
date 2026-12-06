@@ -51,6 +51,7 @@ This package contains the React frontend for the kanban app.
 - each ticket is sortable within its column
 - the board keeps a visible filtered ticket list in memory during drag
 - keyboard navigation and ticket moves skip collapsed columns
+- press Escape or Shift+T on the board to clear all tagged tickets while keeping the current highlight
 - on Mac, Command+Backspace opens a single confirmation for all tagged tickets, or for the highlighted ticket when nothing is tagged
 - press Escape in an empty title field to discard a new inline ticket opened with N or O, including the Shift variants
 - on drop, the frontend computes the moved ticket's visible neighbors

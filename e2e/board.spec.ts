@@ -166,6 +166,20 @@ test("opens the highlighted ticket edit modal with Command+Enter", async ({ page
   await expect(page.getByTestId("ticket-modal-title-input")).toHaveValue("Design ticket modal");
 });
 
+test("Escape clears all tagged tickets and keeps the keyboard highlight", async ({ page }) => {
+  const highlightedTicket = page.getByTestId("ticket-ticket_1");
+  const taggedTickets = page.locator('[data-ticket-tagged="true"]');
+  await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("Space");
+  await page.getByTestId("ticket-content-ticket_2").click({ modifiers: ["Shift"] });
+  await expect(taggedTickets).toHaveCount(2);
+
+  await page.keyboard.press("Escape");
+
+  await expect(taggedTickets).toHaveCount(0);
+  await expect(highlightedTicket).toHaveAttribute("data-ticket-selected", "true");
+});
+
 test("confirms single-ticket deletion with Command+Backspace, Escape, and Return", async ({ page }) => {
   const ticket = page.getByTestId("ticket-ticket_1");
   const confirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
@@ -304,11 +318,13 @@ test("Escape discards an empty shortcut draft without saving or deleting a ticke
 
 test("Escape keeps the ticket when editing an existing title or leaving a non-empty draft", async ({ page }) => {
   await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   const existingTitle = page.getByTestId("ticket-title-input-ticket_1");
   await existingTitle.clear();
   await existingTitle.press("Escape");
   await expect(page.getByTestId("ticket-title-ticket_1")).toContainText("Design ticket modal");
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-tagged", "true");
 
   await page.keyboard.press("n");
   const draftTitle = page.getByRole("textbox", { name: "New ticket title" });

@@ -51,7 +51,7 @@ const shortcutGroups: ShortcutGroup[] = [
         description: "Expand or contract the tagged range above or below, then move the highlight.",
       },
       {
-        keys: "Shift + T",
+        keys: "Escape or Shift + T",
         description: "Clear all tagged tickets.",
       },
     ],
