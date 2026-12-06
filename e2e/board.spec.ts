@@ -88,6 +88,59 @@ test("shares column visibility with new and already-open tabs", async ({ page, c
   await expect(newTab.getByRole("button", { name: "Expand Active" })).toBeVisible();
 });
 
+test("toggles priority flags and remembers visibility per board", async ({ page, request, context }) => {
+  const response = await request.post(`${apiBaseURL}/api/boards`, {
+    data: {
+      name: "Work",
+      columns: [{ name: "Todo", statusKey: "todo" }, { name: "Done", statusKey: "done" }],
+    },
+  });
+  expect(response.ok()).toBe(true);
+
+  async function openFullView(tab: typeof page) {
+    await expect(tab.getByTestId("ticket-ticket_1")).toBeVisible();
+    const fullView = tab.getByRole("button", { name: "Full ticket view" });
+    if ((await fullView.getAttribute("aria-pressed")) === "false") {
+      await tab.keyboard.press("Shift+C");
+    }
+    await expect(fullView).toHaveAttribute("aria-pressed", "true");
+  }
+
+  const priorityFlag = page.getByTestId("ticket-ticket_1").locator(".priority-badge");
+  await openFullView(page);
+  await expect(priorityFlag).toBeVisible();
+  await page.keyboard.press("Shift+P");
+  await expect(priorityFlag).toHaveCount(0);
+
+  await page.reload();
+  await openFullView(page);
+  await expect(priorityFlag).toHaveCount(0);
+
+  await page.keyboard.press("/");
+  const finder = page.getByRole("combobox", { name: "Find a board" });
+  await finder.fill("Work");
+  await finder.press("Enter");
+  await expect(page.getByRole("heading", { name: "Work", exact: true })).toBeVisible();
+  await openFullView(page);
+  await expect(priorityFlag).toBeVisible();
+
+  await page.keyboard.press("/");
+  await finder.fill("System Board");
+  await finder.press("Enter");
+  await expect(page.getByRole("heading", { name: "System Board", exact: true })).toBeVisible();
+  await openFullView(page);
+  await expect(priorityFlag).toHaveCount(0);
+
+  const otherTab = await context.newPage();
+  await otherTab.goto("/boards/default");
+  await openFullView(otherTab);
+  const otherFlag = otherTab.getByTestId("ticket-ticket_1").locator(".priority-badge");
+  await expect(otherFlag).toHaveCount(0);
+  await otherTab.keyboard.press("Shift+P");
+  await expect(otherFlag).toBeVisible();
+  await expect(priorityFlag).toBeVisible();
+});
+
 test.describe("keyboard actions with hidden columns", () => {
   test.beforeEach(async ({ page, request }) => {
     const response = await request.post(`${apiBaseURL}/api/boards`, {

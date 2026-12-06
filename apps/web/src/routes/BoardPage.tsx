@@ -66,6 +66,7 @@ import {
 } from "../features/board/swimlanes";
 import { TicketViewToggle, type TicketViewMode } from "../features/board/TicketViewToggle";
 import { useCollapsedColumns } from "../features/board/useCollapsedColumns";
+import { usePriorityFlagVisibility } from "../features/board/usePriorityFlagVisibility";
 import { BoardFilters as BoardFiltersPanel } from "../features/filters/BoardFilters";
 import { AppHeader } from "../features/layout/AppHeader";
 import { DeleteConfirmationDialog } from "../features/layout/DeleteConfirmationDialog";
@@ -400,6 +401,7 @@ export function BoardPage() {
   const data = boardQuery.data;
   const boardId = data?.board.id;
   const { collapsedStatusKeys, toggleColumn } = useCollapsedColumns(data?.board);
+  const { showPriorityFlags, togglePriorityFlags } = usePriorityFlagVisibility(boardId);
   const keyboardColumns = useMemo(
     () => data?.board.columns.filter((column) => !collapsedStatusKeys.has(column.statusKey)) ?? [],
     [collapsedStatusKeys, data?.board.columns],
@@ -1777,6 +1779,14 @@ export function BoardPage() {
         return;
       }
 
+      if (event.shiftKey && !event.metaKey && !event.altKey && !event.ctrlKey && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        if (!event.repeat && !event.isComposing) {
+          togglePriorityFlags();
+        }
+        return;
+      }
+
       const vimDirectionByKey: Partial<Record<string, TicketMoveDirection>> = {
         h: "left",
         j: "down",
@@ -1974,6 +1984,7 @@ export function BoardPage() {
     keyboardLanes,
     quickCreateDraft,
     selectedTicketId,
+    showPriorityFlags,
     taggedTicketIds,
     ticketDeletion,
     titleCursorIndex,
@@ -1991,6 +2002,7 @@ export function BoardPage() {
         ticket={quickCreateDraft.ticket}
         tone={resolveTicketTone(data?.board.columns ?? [], quickCreateDraft.ticket)}
         showPriorityColor={data?.board.showPriorityColors}
+        showPriorityFlag={showPriorityFlags}
         viewMode={ticketViewMode}
         onFinishDraft={(title, action) => finishQuickCreate(quickCreateDraft, title, action)}
       />
@@ -2158,6 +2170,7 @@ export function BoardPage() {
                               selectedTicketId={selectedTicketId}
                               showHeader={false}
                               showPriorityColors={data.board.showPriorityColors}
+                              showPriorityFlags={showPriorityFlags}
                               variant="swimlane"
                               taggedTicketIds={taggedTicketIds}
                               titleCursorIndex={titleCursorIndex}
@@ -2206,6 +2219,7 @@ export function BoardPage() {
                       }
                       selectedTicketId={selectedTicketId}
                       showPriorityColors={data.board.showPriorityColors}
+                      showPriorityFlags={showPriorityFlags}
                       taggedTicketIds={taggedTicketIds}
                       titleCursorIndex={titleCursorIndex}
                       tickets={tickets}
@@ -2239,6 +2253,7 @@ export function BoardPage() {
                   onEdit={() => undefined}
                   onTitleUpdate={async () => undefined}
                   showPriorityColor={data.board.showPriorityColors}
+                  showPriorityFlag={showPriorityFlags}
                   viewMode={ticketViewMode}
                 />
               ) : null}

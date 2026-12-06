@@ -44,6 +44,7 @@ The UI currently supports:
 - collapsible filter panel and header panel
 - per-board default collapse setting for header and search panels
 - collapsible board columns with visibility remembered per board in the current browser
+- Shift+P to toggle ticket priority flags, with visibility remembered per board in the current browser
 - create/edit ticket modals
 - inline title editing
 - compact/full ticket card view toggle and per-ticket expansion

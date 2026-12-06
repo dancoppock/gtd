@@ -139,6 +139,10 @@ const shortcutGroups: ShortcutGroup[] = [
         description: "Toggle the board between compact and expanded ticket layout.",
       },
       {
+        keys: "Shift + P",
+        description: "Show or hide ticket priority flags. Each board remembers its setting in this browser.",
+      },
+      {
         keys: "Shift + H",
         description: "Toggle the header panel visibility.",
       },
