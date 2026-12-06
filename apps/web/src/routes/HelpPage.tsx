@@ -111,6 +111,19 @@ const shortcutGroups: ShortcutGroup[] = [
     ],
   },
   {
+    title: "Delete",
+    shortcuts: [
+      {
+        keys: "Cmd + Backspace",
+        description: "Prompt to delete tagged tickets, or the highlighted ticket when nothing is tagged.",
+      },
+      {
+        keys: "Return / Escape",
+        description: "Confirm or cancel a deletion in the confirmation dialog.",
+      },
+    ],
+  },
+  {
     title: "Views",
     shortcuts: [
       {

@@ -28,6 +28,7 @@ import {
   updateBoard,
 } from "../features/board/api";
 import { AppHeader } from "../features/layout/AppHeader";
+import { DeleteConfirmationDialog } from "../features/layout/DeleteConfirmationDialog";
 import { useBoardTheme } from "../features/theme/useBoardTheme";
 
 type BoardColumnFormState = {
@@ -320,6 +321,7 @@ export function BoardEditPage() {
   const queryClient = useQueryClient();
   const [formState, setFormState] = useState<BoardFormState>(emptyBoardFormState);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [boardToDelete, setBoardToDelete] = useState<Pick<BoardDetail, "id" | "name"> | null>(null);
   const [statusModalValue, setStatusModalValue] = useState("");
   const [statusModalError, setStatusModalError] = useState<string | null>(null);
   const [statusModalRowId, setStatusModalRowId] = useState<string | null>(null);
@@ -832,13 +834,7 @@ export function BoardEditPage() {
                     className="ghost-button danger-button"
                     disabled={isBusy}
                     type="button"
-                    onClick={() => {
-                      if (!boardQuery.data || !window.confirm(`Delete board "${boardQuery.data.name}"?`)) {
-                        return;
-                      }
-
-                      void deleteBoardMutation.mutateAsync(boardQuery.data.id);
-                    }}
+                    onClick={() => setBoardToDelete(boardQuery.data ?? null)}
                   >
                     Delete Board
                   </button>
@@ -862,6 +858,19 @@ export function BoardEditPage() {
             ))}
           </form>
         </section>
+      ) : null}
+
+      {boardToDelete ? (
+        <DeleteConfirmationDialog
+          title="Delete board?"
+          description={`“${boardToDelete.name}” will be permanently deleted. Its tickets will remain available on the System Board.`}
+          onCancel={() => setBoardToDelete(null)}
+          onConfirm={() => {
+            setBoardToDelete(null);
+            setErrorMessage(null);
+            deleteBoardMutation.mutate(boardToDelete.id);
+          }}
+        />
       ) : null}
 
       {statusModalRowId ? (

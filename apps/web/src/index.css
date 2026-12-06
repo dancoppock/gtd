@@ -2045,6 +2045,15 @@ button {
   margin-bottom: 18px;
 }
 
+.delete-confirmation-dialog {
+  width: min(440px, calc(100% - 48px));
+  color: var(--page-text);
+}
+
+.delete-confirmation-dialog::backdrop {
+  background: var(--modal-backdrop);
+}
+
 .modal-card__header h2 {
   margin: 0 0 6px;
 }

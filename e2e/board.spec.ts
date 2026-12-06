@@ -98,6 +98,89 @@ test("opens the highlighted ticket edit modal with Command+Enter", async ({ page
   await expect(page.getByTestId("ticket-modal-title-input")).toHaveValue("Design ticket modal");
 });
 
+test("confirms single-ticket deletion with Command+Backspace, Escape, and Return", async ({ page }) => {
+  const ticket = page.getByTestId("ticket-ticket_1");
+  const confirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
+  await page.getByTestId("ticket-content-ticket_1").click();
+
+  await page.keyboard.press("Meta+Backspace");
+  await expect(confirmation).toContainText("Design ticket modal");
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(ticket).toBeVisible();
+
+  await page.keyboard.press("Meta+Backspace");
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(confirmation).toBeHidden();
+  await expect(ticket).toHaveCount(0);
+  await expect(page.getByTestId("ticket-ticket_2")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("ticket-ticket_2")).toBeVisible();
+  await expect(ticket).toHaveCount(0);
+});
+
+test("deletes all tagged tickets with one confirmation", async ({ page }) => {
+  await page.getByTestId("ticket-content-ticket_3").click();
+  await page.getByTestId("ticket-content-ticket_1").click({ modifiers: ["Shift"] });
+  await page.getByTestId("ticket-content-ticket_2").click({ modifiers: ["Shift"] });
+
+  await page.keyboard.press("Meta+Backspace");
+  const confirmation = page.getByRole("alertdialog", { name: "Delete tickets?" });
+  await expect(confirmation).toContainText("2 selected tickets");
+  await confirmation.getByRole("button", { name: "Delete" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-ticket_2")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-ticket_3")).toBeVisible();
+});
+
+test("retries only the tickets that failed to delete", async ({ page }) => {
+  await page.route("**/api/tickets/ticket_2", async (route) => {
+    if (route.request().method() === "DELETE") {
+      await route.fulfill({ status: 500 });
+    } else {
+      await route.continue();
+    }
+  }, { times: 1 });
+  await page.getByTestId("ticket-content-ticket_1").click({ modifiers: ["Shift"] });
+  await page.getByTestId("ticket-content-ticket_2").click({ modifiers: ["Shift"] });
+
+  await page.keyboard.press("Meta+Backspace");
+  await expect(page.getByRole("alertdialog", { name: "Delete tickets?" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  const retryConfirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
+  await expect(retryConfirmation.getByRole("alert")).toContainText("One ticket could not be deleted");
+  await expect(retryConfirmation).toContainText("Build board API route");
+
+  await page.keyboard.press("Enter");
+  await expect(retryConfirmation).toBeHidden();
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-ticket_2")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-ticket_3")).toBeVisible();
+});
+
+test("confirms deletion from the ticket editor and preserves edits on cancel", async ({ page }) => {
+  await page.getByTestId("ticket-content-ticket_1").click();
+  await page.keyboard.press("Meta+Enter");
+  const editor = page.getByRole("dialog", { name: "Edit Ticket" });
+  const titleField = editor.getByTestId("ticket-modal-title-input");
+  await titleField.fill("Unsaved title");
+  const deleteButton = editor.getByRole("button", { name: "Delete ticket" });
+  const confirmation = page.getByRole("alertdialog", { name: "Delete ticket?" });
+
+  await deleteButton.click();
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(titleField).toHaveValue("Unsaved title");
+  await expect(deleteButton).toBeFocused();
+  await deleteButton.click();
+  await confirmation.getByRole("button", { name: "Delete" }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveCount(0);
+});
+
 for (const shortcut of ["n", "o", "Shift+N", "Shift+O"]) {
   test(`creates a medium-priority ticket with ${shortcut}`, async ({ page }) => {
     await page.getByTestId("ticket-content-ticket_1").click();
@@ -247,12 +330,35 @@ test("navigates to labels and manages them globally", async ({ page }) => {
   await expect(page.getByTestId("label-row-ux")).toBeVisible();
 
   await page.getByTestId("label-delete-backend").click();
+  await expect(page.getByRole("alertdialog", { name: "Delete label?" })).toContainText("backend");
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("label-row-backend")).toHaveCount(0);
 
   await page.getByRole("navigation", { name: "Pinned boards" }).getByRole("link", { name: "System Board" }).click();
   await page.getByRole("button", { name: "Expand filters panel" }).click();
   await expect(page.getByTestId("label-filter-ux")).toBeVisible();
   await expect(page.getByTestId("label-filter-backend")).toHaveCount(0);
+});
+
+test("confirms before deleting a board", async ({ page, request }) => {
+  const response = await request.post(`${apiBaseURL}/api/boards`, {
+    data: { name: "Temporary Board", columns: [{ name: "Todo", statusKey: "todo" }] },
+  });
+  expect(response.ok()).toBe(true);
+  await page.goto("/boards/temporary-board/edit");
+
+  const deleteBoard = page.getByRole("button", { name: "Delete Board" });
+  const confirmation = page.getByRole("alertdialog", { name: "Delete board?" });
+  await deleteBoard.click();
+  await expect(confirmation).toContainText("Temporary Board");
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(deleteBoard).toBeFocused();
+
+  await deleteBoard.click();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/boards$/);
+  await expect(page.getByText("Temporary Board")).toHaveCount(0);
 });
 
 test("creates a filtered board from the boards page", async ({ page }) => {

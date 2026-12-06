@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AppHeader } from "../features/layout/AppHeader";
+import { DeleteConfirmationDialog } from "../features/layout/DeleteConfirmationDialog";
 import { useBoardTheme } from "../features/theme/useBoardTheme";
 import {
   deleteLabel,
@@ -19,6 +20,7 @@ export function LabelsPage() {
   const [editingLabelId, setEditingLabelId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [labelToDelete, setLabelToDelete] = useState<LabelUsage | null>(null);
 
   const labelsQuery = useQuery({
     queryKey: ["labels"],
@@ -177,10 +179,7 @@ export function LabelsPage() {
                             data-testid={`label-delete-${label.normalizedName}`}
                             disabled={isBusy}
                             type="button"
-                            onClick={() => {
-                              setErrorMessage(null);
-                              void deleteLabelMutation.mutateAsync(label.id);
-                            }}
+                            onClick={() => setLabelToDelete(label)}
                           >
                             Delete
                           </button>
@@ -204,6 +203,18 @@ export function LabelsPage() {
           <p>Fetching the full label catalogue.</p>
         </section>
       )}
+      {labelToDelete ? (
+        <DeleteConfirmationDialog
+          title="Delete label?"
+          description={`“${labelToDelete.name}” will be removed from all tickets and board filters.`}
+          onCancel={() => setLabelToDelete(null)}
+          onConfirm={() => {
+            setLabelToDelete(null);
+            setErrorMessage(null);
+            deleteLabelMutation.mutate(labelToDelete.id);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

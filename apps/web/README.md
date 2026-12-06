@@ -22,6 +22,7 @@ This package contains the React frontend for the kanban app.
 - create and edit tickets in modal dialogs
 - convert title hashtags into labels when saving ticket modal changes
 - support inline title editing
+- confirm ticket, board, and label deletions in a modal with Return to confirm and Escape to cancel
 - reorder tickets with dnd-kit
 - move tickets across columns and persist the change through the reposition API
 - move tickets across swimlanes and persist the lane-label update
@@ -49,6 +50,7 @@ This package contains the React frontend for the kanban app.
 - each expanded column body is a droppable area, including when it contains no tickets
 - each ticket is sortable within its column
 - the board keeps a visible filtered ticket list in memory during drag
+- on Mac, Command+Backspace opens a single confirmation for all tagged tickets, or for the highlighted ticket when nothing is tagged
 - on drop, the frontend computes the moved ticket's visible neighbors
 - the frontend calls `POST /api/tickets/:ticketId/reposition`
 - in swimlane mode, drag/drop can update the label that determines the ticket's lane

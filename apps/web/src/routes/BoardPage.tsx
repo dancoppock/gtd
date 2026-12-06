@@ -68,6 +68,7 @@ import { TicketViewToggle, type TicketViewMode } from "../features/board/TicketV
 import { useCollapsedColumns } from "../features/board/useCollapsedColumns";
 import { BoardFilters as BoardFiltersPanel } from "../features/filters/BoardFilters";
 import { AppHeader } from "../features/layout/AppHeader";
+import { DeleteConfirmationDialog } from "../features/layout/DeleteConfirmationDialog";
 import { useBoardTheme } from "../features/theme/useBoardTheme";
 import { TicketCard } from "../features/tickets/TicketCard";
 import { TicketModal } from "../features/tickets/TicketModal";
@@ -227,6 +228,10 @@ export function BoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [createTicketIntent, setCreateTicketIntent] = useState<CreateTicketIntent | null>(null);
+  const [ticketDeletion, setTicketDeletion] = useState<{
+    tickets: Ticket[];
+    errorMessage?: string;
+  } | null>(null);
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
   const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(() => new Set());
   const [inlineEditingCursorIndex, setInlineEditingCursorIndex] = useState<number | undefined>(undefined);
@@ -309,13 +314,30 @@ export function BoardPage() {
     },
   });
 
-  const deleteTicketMutation = useMutation({
-    mutationFn: (ticketId: string) => deleteTicket(ticketId),
-    onSuccess: async () => {
-      setEditingTicket(null);
-      await queryClient.invalidateQueries({ queryKey: ["board", boardSlug] });
-      await queryClient.invalidateQueries({ queryKey: ["boards"] });
-      await queryClient.invalidateQueries({ queryKey: ["labels"] });
+  const deleteTicketsMutation = useMutation({
+    mutationFn: async (tickets: Ticket[]) => {
+      const results = await Promise.all(tickets.map((ticket) =>
+        deleteTicket(ticket.id).then(() => null, () => ticket),
+      ));
+      return results.filter((ticket) => ticket !== null);
+    },
+    onSuccess: async (failedTickets, tickets) => {
+      const deletedTicketIds = new Set(
+        tickets.filter((ticket) => !failedTickets.includes(ticket)).map((ticket) => ticket.id),
+      );
+      setEditingTicket((ticket) => ticket && deletedTicketIds.has(ticket.id) ? null : ticket);
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["board"] }),
+        queryClient.invalidateQueries({ queryKey: ["boards"] }),
+        queryClient.invalidateQueries({ queryKey: ["labels"] }),
+      ]);
+      setTicketDeletion(failedTickets.length > 0 ? {
+        tickets: failedTickets,
+        errorMessage: failedTickets.length === 1
+          ? "One ticket could not be deleted. You can try again."
+          : `${failedTickets.length} tickets could not be deleted. You can try again.`,
+      } : null);
     },
   });
 
@@ -1331,7 +1353,7 @@ export function BoardPage() {
     return true;
   }
 
-  function getKeyboardMoveTickets() {
+  function getKeyboardActionTickets() {
     if (taggedTicketIds.size > 0) {
       const taggedTickets = visibleTickets.filter((ticket) => taggedTicketIds.has(ticket.id));
       return taggedTickets.length === taggedTicketIds.size ? taggedTickets : [];
@@ -1347,7 +1369,7 @@ export function BoardPage() {
       return false;
     }
 
-    const movingTickets = getKeyboardMoveTickets();
+    const movingTickets = getKeyboardActionTickets();
     const firstMovingTicket = movingTickets[0];
 
     if (!firstMovingTicket) {
@@ -1629,7 +1651,7 @@ export function BoardPage() {
 
   useEffect(() => {
     function shouldIgnoreShortcut(event: KeyboardEvent) {
-      if (createTicketIntent || editingTicket) {
+      if (createTicketIntent || editingTicket || ticketDeletion) {
         return true;
       }
 
@@ -1642,6 +1664,17 @@ export function BoardPage() {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (shouldIgnoreShortcut(event) || !data) {
+        return;
+      }
+
+      if (event.key === "Backspace" && event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
+        const tickets = getKeyboardActionTickets();
+        if (tickets.length > 0) {
+          event.preventDefault();
+          if (!event.repeat && !event.isComposing) {
+            setTicketDeletion({ tickets });
+          }
+        }
         return;
       }
 
@@ -1844,9 +1877,12 @@ export function BoardPage() {
     keyboardLanes,
     selectedTicketId,
     taggedTicketIds,
+    ticketDeletion,
     titleCursorIndex,
     visibleTickets,
   ]);
+
+  const firstTicketToDelete = ticketDeletion?.tickets[0];
 
   return (
     <main className="page-shell">
@@ -2133,9 +2169,7 @@ export function BoardPage() {
           columns={data.board.columns}
           availableLabels={data.board.availableLabels}
           onClose={() => setEditingTicket(null)}
-          onDelete={async () => {
-            await deleteTicketMutation.mutateAsync(editingTicket.id);
-          }}
+          onDelete={() => setTicketDeletion({ tickets: [editingTicket] })}
           onSubmit={async (input) => {
             const actualTicket = actualTicketsById.get(editingTicket.id) ?? null;
             await updateTicketMutation.mutateAsync({
@@ -2150,6 +2184,18 @@ export function BoardPage() {
               },
             });
           }}
+        />
+      ) : null}
+      {ticketDeletion && firstTicketToDelete ? (
+        <DeleteConfirmationDialog
+          title={ticketDeletion.tickets.length === 1 ? "Delete ticket?" : "Delete tickets?"}
+          description={ticketDeletion.tickets.length === 1
+            ? `“${firstTicketToDelete.title}” will be permanently deleted from every board.`
+            : `${ticketDeletion.tickets.length} selected tickets will be permanently deleted from every board.`}
+          errorMessage={ticketDeletion.errorMessage}
+          isDeleting={deleteTicketsMutation.isPending}
+          onCancel={() => setTicketDeletion(null)}
+          onConfirm={() => deleteTicketsMutation.mutate(ticketDeletion.tickets)}
         />
       ) : null}
     </main>

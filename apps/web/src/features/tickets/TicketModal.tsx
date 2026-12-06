@@ -1,6 +1,6 @@
 import type { Column, Label, Ticket, TicketPriority } from "@gtd/contracts";
 import type { KeyboardEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import { extractHashtagLabels, stripHashtagsFromTitle } from "./titleTags";
@@ -14,7 +14,7 @@ type TicketModalProps = {
   implicitLabels?: Label[];
   defaultStatusKey?: Ticket["statusKey"];
   onClose: () => void;
-  onDelete?: () => Promise<void>;
+  onDelete?: () => void;
   onSubmit: (input: {
     statusKey: Ticket["statusKey"];
     title: string;
@@ -65,7 +65,6 @@ export function TicketModal({
   onDelete,
   onSubmit,
 }: TicketModalProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
   const { formState, handleSubmit, register, reset } = useForm<TicketFormValues>({
     defaultValues: {
       statusKey: defaultStatusKey ?? columns[0]?.statusKey ?? "todo",
@@ -88,7 +87,7 @@ export function TicketModal({
 
   const submitLabel = mode === "create" ? "Create Ticket" : "Save Changes";
   const title = mode === "create" ? "Create Ticket" : "Edit Ticket";
-  const isBusy = formState.isSubmitting || isDeleting;
+  const isBusy = formState.isSubmitting;
 
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
@@ -247,15 +246,7 @@ export function TicketModal({
                   disabled={isBusy}
                   title="Delete ticket"
                   type="button"
-                  onClick={async () => {
-                    setIsDeleting(true);
-
-                    try {
-                      await onDelete();
-                    } finally {
-                      setIsDeleting(false);
-                    }
-                  }}
+                  onClick={onDelete}
                 >
                   <svg aria-hidden="true" viewBox="0 0 20 20">
                     <path d="M7.5 3.75A1.25 1.25 0 0 1 8.75 2.5h2.5A1.25 1.25 0 0 1 12.5 3.75v.5h2.75a.75.75 0 0 1 0 1.5h-.53l-.56 8.13A2 2 0 0 1 12.17 15.75H7.83a2 2 0 0 1-1.99-1.87l-.56-8.13h-.53a.75.75 0 0 1 0-1.5H7.5v-.5Zm1.5.5h2v-.25h-2v.25Zm-1.78 1.5.55 8.03a.5.5 0 0 0 .5.47h4.46a.5.5 0 0 0 .5-.47l.55-8.03H7.22Zm1.53 1.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5a.75.75 0 0 1 .75-.75Zm2.5 0a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5a.75.75 0 0 1 .75-.75Z" />
