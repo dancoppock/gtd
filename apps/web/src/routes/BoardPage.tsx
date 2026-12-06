@@ -1689,12 +1689,12 @@ export function BoardPage() {
       return;
     }
 
-    if (action === "escape" && title === "") {
+    if (action === "escape") {
       setQuickCreateDraft((currentDraft) => currentDraft === draft ? null : currentDraft);
       return;
     }
 
-    const titleToSave = action === "save" && title ? stripHashtagsFromTitle(title) : draft.ticket.title;
+    const titleToSave = title ? stripHashtagsFromTitle(title) : draft.ticket.title;
     if (!titleToSave) {
       throw new Error("Title cannot be empty");
     }
@@ -1706,7 +1706,7 @@ export function BoardPage() {
         title: titleToSave,
         description: "",
         priority: draft.ticket.priority,
-        labels: [...draft.labels, ...extractHashtagLabels(action === "save" ? title : "")],
+        labels: [...draft.labels, ...extractHashtagLabels(title)],
         position: draft.position === "above" ? "top" : "bottom",
       });
 

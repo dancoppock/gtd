@@ -86,7 +86,7 @@ const shortcutGroups: ShortcutGroup[] = [
       },
       {
         keys: "Escape",
-        description: "Discard a new inline ticket while its title is empty.",
+        description: "Discard a new inline ticket while editing its title.",
       },
       {
         keys: "Enter",

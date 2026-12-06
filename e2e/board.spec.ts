@@ -411,12 +411,18 @@ test("Escape discards an empty shortcut draft without saving or deleting a ticke
   expect(ticketWrites).toEqual([]);
 });
 
-test("Escape keeps the ticket when editing an existing title or leaving a non-empty draft", async ({ page }) => {
+test("Escape discards a non-empty shortcut draft and preserves an existing ticket", async ({ page }) => {
+  const ticketWrites: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/") && request.url().includes("/tickets") && request.method() !== "GET") {
+      ticketWrites.push(request.method());
+    }
+  });
   await page.getByTestId("ticket-content-ticket_1").click();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   const existingTitle = page.getByTestId("ticket-title-input-ticket_1");
-  await existingTitle.clear();
+  await existingTitle.fill("Discard this title edit");
   await existingTitle.press("Escape");
   await expect(page.getByTestId("ticket-title-ticket_1")).toContainText("Design ticket modal");
   await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-tagged", "true");
@@ -424,13 +430,14 @@ test("Escape keeps the ticket when editing an existing title or leaving a non-em
   await page.keyboard.press("n");
   const draftTitle = page.getByRole("textbox", { name: "New ticket title" });
   await draftTitle.fill("Discard these edits");
-  const created = page.waitForResponse((response) =>
-    response.request().method() === "POST" && response.url().endsWith("/api/boards/board_default/tickets"),
-  );
   await draftTitle.press("Escape");
-  const ticket = await (await created).json();
   await expect(draftTitle).toBeHidden();
-  await expect(page.getByTestId(`ticket-title-${ticket.id}`)).toHaveText("New ticket");
+  await expect(page.getByTestId("ticket-ticket_1")).toHaveAttribute("data-ticket-tagged", "true");
+  await page.reload();
+  await expect(page.getByTestId("ticket-title-ticket_1")).toContainText("Design ticket modal");
+  await expect(page.getByRole("heading", { name: "New ticket", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Discard these edits", { exact: true })).toHaveCount(0);
+  expect(ticketWrites).toEqual([]);
 });
 
 test("filters tickets by priority, label, and search text", async ({ page }) => {

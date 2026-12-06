@@ -54,7 +54,7 @@ This package contains the React frontend for the kanban app.
 - press Shift+P to toggle ticket priority flags for the current board
 - press Escape or Shift+T on the board to clear all tagged tickets while keeping the current highlight
 - on Mac, Command+Backspace opens a single confirmation for all tagged tickets, or for the highlighted ticket when nothing is tagged
-- press Escape in an empty title field to discard a new inline ticket opened with N or O, including the Shift variants
+- press Escape while editing the title of a new inline ticket opened with N or O, including the Shift variants, to discard it
 - on drop, the frontend computes the moved ticket's visible neighbors
 - the frontend calls `POST /api/tickets/:ticketId/reposition`
 - in swimlane mode, drag/drop can update the label that determines the ticket's lane
